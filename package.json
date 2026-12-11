@@ -1,0 +1,7 @@
+{
+  "name": "ai-syllabi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local ingestion and analysis of AI syllabus policies"
+}
