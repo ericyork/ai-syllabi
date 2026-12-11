@@ -13,6 +13,69 @@ A local Node.js project for extracting AI policy language from Word and PDF syll
 
 Drop ZIPs, folders, and individual syllabi into the semester intake folder as received. The planned importer will traverse nested directories, track source locations and Box references when available, and verify results before inputs qualify for purge. Box is the archive for the originals.
 
+## Inventory intake
+
+Run a read-only inventory from the repository:
+
+```sh
+node bin/inventory.mjs intake-26Fall
+node bin/inventory.mjs /path/to/drop.zip
+node bin/inventory.mjs /path/to/syllabus.docx
+```
+
+The command prints JSON. It walks nested folders and lists ZIP members without extracting them. It identifies Word and PDF candidates by extension, lists other file types, and reports entries it cannot inspect. A partial inventory exits with status 1 and still prints its report.
+
+## Extract one syllabus
+
+Use Python 3.11 or newer. For bordered PDF table recovery, create the local environment and install the table parser:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+PDF extraction uses Poppler’s `pdftotext` and `pdfinfo`, and legacy Word conversion uses LibreOffice’s `soffice`. Legacy `.doc` inputs are converted to a temporary `.docx` before extraction, then the temporary file is removed. The record retains the original source and fingerprint. When LibreOffice is unavailable, macOS `textutil` provides flagged plain text that can be reprocessed after installation.
+
+```sh
+python3 bin/extract.py /path/to/syllabus.docx
+.venv/bin/python bin/extract.py /path/to/syllabus.pdf
+python3 bin/extract.py /path/to/drop.zip --member "subfolder/syllabus.docx"
+```
+
+The command emits JSON with a SHA-256 digest, source path, text blocks, and review flags. DOCX blocks carry Word package part and paragraph locators and recover labels and destinations for external hyperlink elements and hyperlink fields. Word tables also carry explicit rows and cells, paragraph references, and merge markers. PDF blocks carry page numbers and any link targets reported by Poppler for that page. Bordered PDF tables include page coordinates, cell text, and row and column spans. Schedule continuations are linked only when weekday headers and adjacent-page border geometry support the match. Review the output against the source for reading order and completeness.
+
+## Run the extraction pilot
+
+```sh
+node bin/pilot.mjs intake-26Fall
+```
+
+The pilot selects up to two candidates per format from the loose files and from each ZIP. It saves extractions under `data/extracted/` and one manifest per run under `reports/`. Unchanged sources with readable results are reused. The intake folder is retained.
+
+## Review a pilot batch
+
+From the repository directory, run the short command to review the latest pilot manifest. Pass a manifest path to review an older batch.
+
+```sh
+node syllabi-review
+node syllabi-review reports/pilot-EXAMPLE.json
+```
+
+Choose **a** to accept the extraction as shown, **x** to record a correction, or **u** to save an unresolved item. If an outlying cell does not change the table’s meaning, choose **a**. Choose **o** to open the source, **e** to page through the full evidence, **s** to skip without recording anything, or **q** to quit.
+
+For a PDF with affected pages, **o** opens a temporary excerpt and prints the original page numbers. When the source is in a ZIP, the reviewer stages only the selected member. Word files open in the default application, and a searchable label is shown when the evidence has one. Outcomes save as you go. Rerun the command to resume. The `list` and `record` commands below are also available for scripts or individual entries.
+
+```sh
+node syllabi-review list reports/pilot-EXAMPLE.json
+node syllabi-review record reports/pilot-EXAMPLE.json REVIEW_ID confirmed
+node syllabi-review record reports/pilot-EXAMPLE.json REVIEW_ID corrected "Describe the correction and its evidence"
+node syllabi-review stats
+```
+
+The queue groups questions by document and puts failed or incomplete extractions first. Below-threshold inferences and nonempty cells outside a detected grid also get queued. The remaining observations stay in the extraction notes. Confidence is ordinal. Review findings accumulate under `data/review-feedback/`. A correction closes the queue item and records its details for future use. The extraction itself remains the original evidence.
+
+Use the outcome counts to tune individual rules in `bin/review-rules.mjs`. Increment a rule's version when changing it so new decisions can be evaluated alongside historical results. Use `unresolved` to leave an issue open.
+
 ## Status
 
-The repository is set up for development. The importer and purge command have yet to be implemented. The first milestone is to inventory a mixed intake batch, read one Word or PDF file through the same pipeline, and produce a verification report.
+Inventory, single-document extraction, and a resumable local pilot are available. The fall 2026 pilot saved 14 extractions and reused all 14 on rerun. A prioritized queue supports confidence thresholds and recorded review outcomes. OCR, external document retrieval, database writes, and purge are pending.

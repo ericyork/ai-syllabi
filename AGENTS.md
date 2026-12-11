@@ -24,3 +24,23 @@ Build a local Node.js pipeline for faithful extraction and structured storage of
 ## Later analysis
 
 Compare policies with versioned templates, identify candidates for shared wording, and curate exemplars across policy positions using criteria to be developed. Examine patterns by level, department, program, term, outcomes, assessment types, and modality. Preserve evidence so analyses can be rerun without extracting the original documents again.
+
+## Current command
+
+Run `node bin/inventory.mjs <folder-or-file>` to inspect a local intake batch. It emits JSON and lists ZIP members without extracting them. A partial result exits with status 1. Inventory identifies candidates by extension and does not establish file integrity, provenance, or eligibility for purge.
+
+Run `python3 bin/extract.py <file>` to extract an individual syllabus, or add `--member <exact-path>` for a ZIP input. Treat extraction review flags as unresolved until the output has been checked against the source. PDF OCR and Word layout fidelity are still pending. DOCX hyperlink elements and hyperlink fields retain their labels and external targets. Fields without a recoverable destination are flagged for review.
+
+Run `node bin/pilot.mjs intake-26Fall` for a resumable sample extraction. Verify the manifest and keep intake files until outstanding fidelity issues are resolved.
+
+Convert legacy `.doc` inputs to a disposable `.docx` using LibreOffice before extracting. Keep the original source path and digest in the result and verify converted output against the legacy source. Flag plain-text fallback when the converter is unavailable.
+
+Use the local Python environment with requirements.txt for bordered PDF tables. Keep PDF page text alongside table geometry, and verify inferred schedule continuations and outlying cells against the original.
+
+Keep extraction flags as evidence. Routine checks stay in the notes. Use `node syllabi-review` for the latest interactive review, `node syllabi-review <manifest>` for a specific batch, `node syllabi-review list <manifest>` for JSON output, and `node syllabi-review stats` to inspect outcomes by rule version and confidence. When tuning a rule based on reviewed evidence, increment its version. A confirmed or corrected review closes the corresponding item without altering the raw extraction.
+
+## Interactive source verification
+
+- Press a to accept as extracted. This means the result is usable as shown. Record a correction when it needs a change. Keep the default evidence preview short and put complete evidence behind the paginated action.
+- Open source opens a loose original or stages the selected ZIP member as a temporary copy. For PDF evidence with page numbers, open a temporary excerpt and display its original page numbers. Word link evidence provides a search label.
+- When checking the interactive preview, include a PDF inside a ZIP with outlying cells across several pages.

@@ -64,3 +64,8 @@ node_modules/
 coverage/
 dist/
 *.log
+
+# Local Python environment
+/.venv/
+__pycache__/
+*.py[cod]
