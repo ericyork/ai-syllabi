@@ -23,7 +23,7 @@ node bin/inventory.mjs /path/to/drop.zip
 node bin/inventory.mjs /path/to/syllabus.docx
 ```
 
-The command prints JSON. It walks nested folders and lists ZIP members without extracting them. It identifies Word and PDF candidates by extension, lists other file types, and reports entries it cannot inspect. A partial inventory exits with status 1 and still prints its report.
+The command prints JSON. It walks nested folders and lists ZIP members without extracting them. It identifies Word and PDF candidates by extension, including Word templates (`.dotx`). It skips spreadsheet workbooks and reports other unsupported or unreadable entries. A partial inventory exits with status 1 and still prints its report.
 
 ## Extract one syllabus
 
@@ -52,9 +52,21 @@ node bin/pilot.mjs intake-26Fall
 
 The pilot selects up to two candidates per format from the loose files and from each ZIP. It saves extractions under `data/extracted/` and one manifest per run under `reports/`. Unchanged sources with readable results are reused. The intake folder is retained.
 
+## Process the available intake
+
+```sh
+node bin/pilot.mjs intake-26Fall --all
+```
+
+Rerun this as files arrive. The command prints a dated report in the terminal and saves the same report as Markdown alongside a JSON manifest in `reports/`. Add `--json` for a machine-readable summary on stdout.
+
+Put one `Course Offerings.xlsx` workbook at the top level of the semester intake folder. A filename can include the term and college, as in `2026fall LAS course offerings.xlsx`. Other workbooks are ignored. The roster must have `Course`, `Academic Period`, and `Owning Academic Unit` columns and cover one term.
+
+The report divides distinct roster courses with a matched syllabus by all distinct courses in the workbook. It reports file counts separately, so duplicate documents and multiple sections cannot inflate the percentage. Course matches use explicit course labels, leading headings, or a clear filename. Unidentified and conflicting matches stay out of the numerator and are recorded in the manifest. The bottom of the report lists owning units with zero matched syllabi. AI policy counts remain pending.
+
 ## Review a pilot batch
 
-From the repository directory, run the short command to review the latest pilot manifest. Pass a manifest path to review an older batch.
+From the repository directory, run the short command to review the latest intake manifest. Pass a manifest path to review an older batch.
 
 ```sh
 node syllabi-review

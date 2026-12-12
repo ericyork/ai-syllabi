@@ -4,9 +4,11 @@ import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
 
 const run = promisify(execFile);
-const supported = new Set(['.doc', '.docx', '.pdf']);
+const supported = new Set(['.doc', '.docx', '.dotx', '.pdf']);
 const entries = [];
-const ignored = (name) => name.startsWith('.') || name.startsWith('~$') || name === '__MACOSX';
+const ignoredWorkbooks = new Set(['.xlsx', '.xls', '.xlsb', '.xlsm', '.xltx', '.xltm', '.xlt', '.ods', '.ots', '.numbers']);
+const ignored = name => name.startsWith('.') || name.startsWith('~$') ||
+  name === '__MACOSX' || ignoredWorkbooks.has(extname(name).toLowerCase());
 
 function record(path, status, extra = {}) {
   entries.push({ path, status, ...extra });
@@ -39,6 +41,7 @@ async function listArchive(path, label) {
 }
 
 async function visit(path, label) {
+  if (ignoredWorkbooks.has(extname(path).toLowerCase())) return;
   try {
     const info = await lstat(path);
     if (info.isDirectory()) {

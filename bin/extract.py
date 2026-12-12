@@ -209,7 +209,7 @@ def legacy_word_blocks(path):
 
 def extract(path):
     extension = path.suffix.lower()
-    if extension == ".docx":
+    if extension in {".docx", ".dotx"}:
         return word_blocks(path)
     if extension == ".pdf":
         blocks, flags = pdf_blocks(path)
@@ -228,7 +228,7 @@ def extract(path):
         return blocks, flags, tables
     if extension == ".doc":
         return legacy_word_blocks(path)
-    raise ValueError("Expected a .docx, .doc, or .pdf document.")
+    raise ValueError("Expected a .docx, .dotx, .doc, or .pdf document.")
 
 
 def extract_record(path, source):

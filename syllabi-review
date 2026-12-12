@@ -14,13 +14,13 @@ async function latestManifest() {
     throw error;
   });
   const reports = await Promise.all(entries
-    .filter(entry => entry.isFile() && /^pilot-.+\.json$/.test(entry.name))
+    .filter(entry => entry.isFile() && /^(pilot|batch)-.+\.json$/.test(entry.name))
     .map(async ({ name }) => {
       const path = join(folder, name);
       return { path, time: (await stat(path)).mtimeMs };
     }));
   reports.sort((a, b) => b.time - a.time || b.path.localeCompare(a.path));
-  if (!reports.length) throw new Error('No pilot manifests found. Run node bin/pilot.mjs <intake-folder> first.');
+  if (!reports.length) throw new Error('No intake manifests found. Run node bin/pilot.mjs <intake-folder> first.');
   return reports[0].path;
 }
 

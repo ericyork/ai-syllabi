@@ -1,32 +1,78 @@
 import { existsSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [input, ...extra] = process.argv.slice(2);
-if (!input || extra.length) {
-  console.error('Usage: node bin/pilot.mjs <intake-folder-or-file>');
+const [input, ...options] = process.argv.slice(2);
+const all = options.includes('--all');
+const jsonOutput = options.includes('--json');
+if (!input || options.length !== new Set(options).size ||
+    options.some(option => !['--all', '--json'].includes(option))) {
+  console.error('Usage: node bin/pilot.mjs <intake-folder-or-file> [--all] [--json]');
   process.exit(2);
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-function run(command, args) {
-  return execFileSync(command, args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+const absoluteInput = resolve(root, input);
+function run(command, args, stdin) {
+  return execFileSync(command, args, { cwd: root, input: stdin, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 function hash(value) {
   return createHash('sha256').update(value).digest('hex');
 }
-async function saveJson(path, value) {
+async function saveFile(path, contents) {
   const temporary = path + '.' + randomUUID() + '.tmp';
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(temporary, JSON.stringify(value, null, 2) + '\n');
+  await writeFile(temporary, contents);
   await rename(temporary, path);
+}
+async function saveJson(path, value) {
+  await saveFile(path, JSON.stringify(value, null, 2) + '\n');
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
-const inventory = JSON.parse(run(process.execPath, ['bin/inventory.mjs', input]));
+function inspectIntake() {
+  try {
+    return JSON.parse(run(process.execPath, ['bin/inventory.mjs', input]));
+  } catch (error) {
+    // Inventory exits 1 after producing JSON when part of the input was unreadable.
+    if (error.status === 1 && error.stdout) return JSON.parse(error.stdout);
+    throw error;
+  }
+}
+
+async function findRoster() {
+  try {
+    const info = await stat(absoluteInput);
+    if (!info.isDirectory()) return { status: 'unavailable', reason: 'Coverage requires a semester intake folder.' };
+    const candidates = (await readdir(absoluteInput, { withFileTypes: true }))
+      .filter(entry => entry.isFile() && !/^(?:\.|~\$)/.test(entry.name) &&
+        /course[\s_.-]*offern?ings.*\.xlsx$/i.test(entry.name));
+    if (candidates.length !== 1) {
+      return { status: 'unavailable', reason: candidates.length
+        ? 'More than one top-level course offerings workbook was found.'
+        : 'No top-level course offerings workbook was found.' };
+    }
+    return { path: relative(root, join(absoluteInput, candidates[0].name)) };
+  } catch (error) {
+    return { status: 'unavailable', reason: error.message };
+  }
+}
+
+function compareRoster(roster, python, results) {
+  if (!roster.path) return roster;
+  try {
+    return JSON.parse(run(python, ['bin/course-coverage.py', roster.path], JSON.stringify(results)));
+  } catch (error) {
+    return { status: 'unavailable', roster: roster.path, reason: error.stderr?.trim() || error.message };
+  }
+}
+
+const startedAt = new Date().toISOString();
+const inventory = inspectIntake();
+const roster = await findRoster();
 const candidates = inventory.entries.filter(entry => entry.status === 'candidate');
 const groups = new Map();
 for (const entry of candidates) {
@@ -35,17 +81,17 @@ for (const entry of candidates) {
   groups.get(key).push(entry);
 }
 
-const selection = [...groups.values()].flatMap(group => group.slice(0, 2));
+const selection = all ? candidates : [...groups.values()].flatMap(group => group.slice(0, 2));
 const localPython = join(root, '.venv', 'bin', 'python');
 const python = existsSync(localPython) ? localPython : 'python3';
 const extractorVersion = hash(JSON.stringify([python, ...await Promise.all(
   ['bin/extract.py', 'bin/pdf_tables.py', 'requirements.txt'].map(path => readFile(join(root, path), 'utf8')),
 )]));
 const results = [];
+if (all) console.error(`Processing ${selection.length} syllabus candidates from ${inventory.input}.`);
 for (const entry of selection) {
   try {
     const label = entry.archive ?? entry.path;
-    const absoluteInput = resolve(root, input);
     const sourcePath = join(absoluteInput, ...label.split(sep).slice(1));
     const info = await stat(sourcePath, { bigint: true });
     const key = hash(JSON.stringify([extractorVersion, entry.archive, entry.path,
@@ -64,6 +110,10 @@ for (const entry of selection) {
     if (!reused) {
       const args = entry.archive ? [entry.archive, '--member', entry.path] : [entry.path];
       const extraction = JSON.parse(run(python, ['bin/extract.py', ...args]));
+      const after = await stat(sourcePath, { bigint: true });
+      if (after.size !== info.size || after.mtimeNs !== info.mtimeNs || after.ctimeNs !== info.ctimeNs) {
+        throw new Error('Input changed during extraction. Rerun to process the latest file.');
+      }
       report = await saveJson(join(root, output), { key, extraction });
       if (report.key !== key || !report.extraction.blocks.some(block => block.text.trim())) {
         throw new Error('Saved extraction failed verification.');
@@ -72,12 +122,96 @@ for (const entry of selection) {
     results.push({ ...entry, output, status: reused ? 'reused' : 'saved',
       sha256: report.extraction.sha256, reviewFlags: report.extraction.review_flags });
   } catch (error) {
-    results.push({ ...entry, status: 'failed', detail: error.stderr?.trim() || error.message });
+    let detail = error.stderr?.trim();
+    if (!detail && error.stdout) {
+      try {
+        const flags = JSON.parse(error.stdout).review_flags;
+        if (flags?.length) detail = flags.join(', ');
+      } catch (parseError) {
+        if (!(parseError instanceof SyntaxError)) throw parseError;
+      }
+    }
+    results.push({ ...entry, status: 'failed', detail: detail || error.message });
   }
+  if (all && results.length % 50 === 0) console.error(`Processed ${results.length}/${selection.length}.`);
 }
-const manifest = join('reports', 'pilot-' + randomUUID() + '.json');
-await saveJson(join(root, manifest), { input: inventory.input, results });
-const count = status => results.filter(result => result.status === status).length;
-console.log(JSON.stringify({ manifest, selected: results.length,
-  saved: count('saved'), reused: count('reused'), failed: count('failed') }, null, 2));
-if (!results.length || count('failed')) process.exitCode = 1;
+const inventoryIssues = inventory.entries.filter(entry =>
+  !['candidate', 'unsupported'].includes(entry.status));
+const completed = results.filter(result => result.status !== 'failed');
+const uniqueSyllabi = new Set(completed.map(result => result.sha256)).size;
+const coverage = compareRoster(roster, python, completed);
+const hasCoverage = coverage.status === 'available';
+const runId = (all ? 'batch-' : 'pilot-') + randomUUID();
+const manifest = join('reports', runId + '.json');
+const report = join('reports', runId + '.md');
+const summary = {
+  candidates: candidates.length,
+  selected: results.length,
+  saved: results.filter(result => result.status === 'saved').length,
+  reused: results.filter(result => result.status === 'reused').length,
+  failed: results.length - completed.length,
+  distinctSyllabi: uniqueSyllabi,
+  duplicateInputs: completed.length - uniqueSyllabi,
+  unsupportedFiles: inventory.summary.unsupported ?? 0,
+  inventoryIssues: inventoryIssues.length,
+  courses: hasCoverage ? coverage.coveredCourses : null,
+  departments: {
+    count: hasCoverage ? coverage.coveredDepartments.length : null,
+    names: hasCoverage ? coverage.coveredDepartments : null,
+  },
+  coveragePercent: hasCoverage ? coverage.percent : null,
+  policiesExtracted: null,
+};
+const finishedAt = new Date().toISOString();
+await saveJson(join(root, manifest), {
+  input: inventory.input, mode: all ? 'all-current-intake' : 'pilot-sample',
+  startedAt, finishedAt, report, summary, coverage, inventoryIssues, results,
+});
+const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(finishedAt));
+const reportLines = [
+  '# Syllabus intake report', '',
+  date, '',
+  hasCoverage
+    ? `Course coverage — ${coverage.percent.toFixed(1)}% (${coverage.coveredCourses} of ${coverage.totalCourses} distinct roster courses)`
+    : `Course coverage unavailable — ${coverage.reason}`,
+  '',
+  `- Intake folder — ${inventory.input}`,
+  `- Scope — ${all ? 'all inputs available at the start of this run' : 'pilot sample'}`,
+  ...(hasCoverage ? [
+    `- Roster — ${coverage.roster}`,
+    `- Academic period — ${coverage.term}`,
+    `- Syllabus files without a confirmed roster match — ${coverage.unmatchedFiles}`,
+    `- Departments represented — ${summary.departments.count} of ${coverage.totalDepartments}`,
+  ] : []),
+  '',
+  '## Extraction totals', '',
+  `- Candidates found — ${summary.candidates}`,
+  `- Candidates selected — ${summary.selected}`,
+  `- New extractions saved — ${summary.saved}`,
+  `- Existing extractions reused — ${summary.reused}`,
+  `- Distinct syllabus files successfully read — ${summary.distinctSyllabi}`,
+  `- Additional identical inputs — ${summary.duplicateInputs}`,
+  `- Extraction failures — ${summary.failed}`,
+  `- Unsupported files — ${summary.unsupportedFiles}`,
+  `- Inventory issues — ${summary.inventoryIssues}`,
+  '- AI policies extracted — pending policy identification', '',
+  ...(hasCoverage ? [
+    '## Departments represented', '',
+    ...(coverage.coveredDepartments.length ? coverage.coveredDepartments.map(name => '- ' + name) : ['None.']),
+    '',
+  ] : []),
+  `Report saved at ${report}`,
+  `Run manifest at ${manifest}`, '',
+  '## Departments with no matched syllabus', '',
+  ...(hasCoverage
+    ? coverage.uncoveredDepartments.length
+      ? coverage.uncoveredDepartments.map(({ name, totalCourses }) =>
+          `- ${name} (${totalCourses} roster ${totalCourses === 1 ? 'course' : 'courses'})`)
+      : ['None.']
+    : ['Unavailable without a semester roster.']),
+  '',
+];
+await saveFile(join(root, report), reportLines.join('\n'));
+if (jsonOutput) console.log(JSON.stringify({ manifest, report, ...summary }, null, 2));
+else console.log(reportLines.map(line => line.replace(/^#{1,2} /, '')).join('\n'));
+if (!results.length || summary.failed || inventory.partial) process.exitCode = 1;
