@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,7 @@ if (!input || options.length !== new Set(options).size ||
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const absoluteInput = resolve(root, input);
+const reportTimeZone = 'Etc/GMT+6';
 function run(command, args, stdin) {
   return execFileSync(command, args, { cwd: root, input: stdin, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
@@ -31,6 +32,28 @@ async function saveFile(path, contents) {
 async function saveJson(path, value) {
   await saveFile(path, JSON.stringify(value, null, 2) + '\n');
   return JSON.parse(await readFile(path, 'utf8'));
+}
+
+async function reserveReportName(type, date) {
+  const directory = join(root, 'reports');
+  await mkdir(directory, { recursive: true });
+  const base = type + '-' + date.toLocaleDateString('en-US', {
+    month: '2-digit', day: '2-digit', year: '2-digit', timeZone: reportTimeZone,
+  }).replaceAll('/', '-');
+  for (let number = 1; ; number++) {
+    const id = number === 1 ? base : base + '-' + String(number).padStart(2, '0');
+    const lock = join(directory, '.' + id + '.lock');
+    try {
+      await mkdir(lock);
+    } catch (error) {
+      if (error.code === 'EEXIST') continue;
+      throw error;
+    }
+    if (!['.md', '.json'].some(extension => existsSync(join(directory, id + extension)))) {
+      return { id, lock };
+    }
+    await rmdir(lock);
+  }
 }
 
 function inspectIntake() {
@@ -141,7 +164,9 @@ const completed = results.filter(result => result.status !== 'failed');
 const uniqueSyllabi = new Set(completed.map(result => result.sha256)).size;
 const coverage = compareRoster(roster, python, completed);
 const hasCoverage = coverage.status === 'available';
-const runId = (all ? 'batch-' : 'pilot-') + randomUUID();
+const finished = new Date();
+const finishedAt = finished.toISOString();
+const { id: runId, lock } = await reserveReportName(all ? 'batch' : 'pilot', finished);
 const manifest = join('reports', runId + '.json');
 const report = join('reports', runId + '.md');
 const summary = {
@@ -162,15 +187,11 @@ const summary = {
   coveragePercent: hasCoverage ? coverage.percent : null,
   policiesExtracted: null,
 };
-const finishedAt = new Date().toISOString();
-await saveJson(join(root, manifest), {
-  input: inventory.input, mode: all ? 'all-current-intake' : 'pilot-sample',
-  startedAt, finishedAt, report, summary, coverage, inventoryIssues, results,
-});
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(finishedAt));
+const date = finished.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: reportTimeZone });
+const time = finished.toLocaleTimeString('en-US', { timeStyle: 'medium', timeZone: reportTimeZone });
 const reportLines = [
   '# Syllabus intake report', '',
-  date, '',
+  `${date} · ${time} CST`, '',
   hasCoverage
     ? `Course coverage — ${coverage.percent.toFixed(1)}% (${coverage.coveredCourses} of ${coverage.totalCourses} distinct roster courses)`
     : `Course coverage unavailable — ${coverage.reason}`,
@@ -195,23 +216,28 @@ const reportLines = [
   `- Unsupported files — ${summary.unsupportedFiles}`,
   `- Inventory issues — ${summary.inventoryIssues}`,
   '- AI policies extracted — pending policy identification', '',
-  ...(hasCoverage ? [
-    '## Departments represented', '',
-    ...(coverage.coveredDepartments.length ? coverage.coveredDepartments.map(name => '- ' + name) : ['None.']),
-    '',
-  ] : []),
   `Report saved at ${report}`,
   `Run manifest at ${manifest}`, '',
-  '## Departments with no matched syllabus', '',
+  '## Coverage by unit', '',
   ...(hasCoverage
-    ? coverage.uncoveredDepartments.length
-      ? coverage.uncoveredDepartments.map(({ name, totalCourses }) =>
-          `- ${name} (${totalCourses} roster ${totalCourses === 1 ? 'course' : 'courses'})`)
-      : ['None.']
+    ? coverage.departmentCoverage.map(({ abbreviation, coveredCourses, totalCourses }) =>
+        `- ${abbreviation ?? 'UNMAPPED'} (${coveredCourses} of ${totalCourses} captured)`)
     : ['Unavailable without a semester roster.']),
+  ...(hasCoverage ? ['', `**Total: ${coverage.coveredCourses} of ${coverage.totalCourses} captured**`] : []),
+  ...(hasCoverage && coverage.departmentCoverage.some(unit => !unit.abbreviation)
+    ? ['', 'UNMAPPED units need entries in bin/owning-unit-abbreviations.json. Their roster names are in the manifest.']
+    : []),
   '',
 ];
-await saveFile(join(root, report), reportLines.join('\n'));
+try {
+  await saveFile(join(root, report), reportLines.join('\n'));
+  await saveJson(join(root, manifest), {
+    input: inventory.input, mode: all ? 'all-current-intake' : 'pilot-sample',
+    startedAt, finishedAt, report, summary, coverage, inventoryIssues, results,
+  });
+} finally {
+  await rmdir(lock);
+}
 if (jsonOutput) console.log(JSON.stringify({ manifest, report, ...summary }, null, 2));
 else console.log(reportLines.map(line => line.replace(/^#{1,2} /, '')).join('\n'));
 if (!results.length || summary.failed || inventory.partial) process.exitCode = 1;

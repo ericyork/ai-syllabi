@@ -169,13 +169,23 @@ def coverage(path, results):
     for code, units in courses.items():
         for unit in units:
             departments.setdefault(unit, set()).add(code)
-    covered_units = sorted(unit for unit, codes in departments.items() if codes & matched)
+    key = Path(__file__).with_name("owning-unit-abbreviations.json")
+    abbreviations = json.loads(key.read_text(encoding="utf-8"))
+    department_coverage = [
+        {"name": unit, "abbreviation": abbreviations.get(unit),
+         "coveredCourses": len(codes & matched), "totalCourses": len(codes)}
+        for unit, codes in departments.items()
+    ]
+    department_coverage.sort(key=lambda unit: (not unit["abbreviation"],
+                                                (unit["abbreviation"] or unit["name"]).casefold()))
+    covered_units = [unit["name"] for unit in department_coverage if unit["coveredCourses"]]
     digest = hashlib.sha256(content).hexdigest()
     return {
         "status": "available", "roster": str(path), "rosterSha256": digest, "term": term,
         "rosterRows": row_count, "totalCourses": len(courses), "coveredCourses": len(matched),
         "percent": round(100 * len(matched) / len(courses), 1), "matchedCourseCodes": sorted(matched),
         "totalDepartments": len(departments), "coveredDepartments": covered_units,
+        "departmentCoverage": department_coverage,
         "uncoveredDepartments": [{"name": unit, "totalCourses": len(departments[unit])}
                                  for unit in sorted(set(departments) - set(covered_units))],
         "matchedFiles": sum(bool(item["codes"]) for item in decisions),

@@ -58,11 +58,11 @@ The pilot selects up to two candidates per format from the loose files and from 
 node bin/pilot.mjs intake-26Fall --all
 ```
 
-Rerun this as files arrive. The command prints a dated report in the terminal and saves the same report as Markdown alongside a JSON manifest in `reports/`. Add `--json` for a machine-readable summary on stdout.
+Rerun this as files arrive. The command prints a dated report in the terminal and saves the same report as Markdown alongside a JSON manifest in `reports/`. Reports use names such as `batch-12-12-26.md` and `pilot-12-12-26.md`. Another run of the same type on that date adds `-02`, then `-03`, and so on. Add `--json` for a machine-readable summary on stdout.
 
 Put one `Course Offerings.xlsx` workbook at the top level of the semester intake folder. A filename can include the term and college, as in `2026fall LAS course offerings.xlsx`. Other workbooks are ignored. The roster must have `Course`, `Academic Period`, and `Owning Academic Unit` columns and cover one term.
 
-The report divides distinct roster courses with a matched syllabus by all distinct courses in the workbook. It reports file counts separately, so duplicate documents and multiple sections cannot inflate the percentage. Course matches use explicit course labels, leading headings, or a clear filename. Unidentified and conflicting matches stay out of the numerator and are recorded in the manifest. The bottom of the report lists owning units with zero matched syllabi. AI policy counts remain pending.
+The report divides distinct roster courses with a matched syllabus by all distinct courses in the workbook. It reports file counts separately, so duplicate documents and multiple sections cannot inflate the percentage. Course matches use explicit course labels, leading headings, or a clear filename. Unidentified and conflicting matches stay out of the numerator and are recorded in the manifest. The bottom of the report lists owning units alphabetically by abbreviation, with counts such as `STAT (30 of 53 captured)`. The reusable key is `bin/owning-unit-abbreviations.json`, and the manifest retains the original roster labels. AI policy counts remain pending.
 
 ## Review a pilot batch
 
