@@ -26,14 +26,14 @@ Updated December 12, 2026. See [AGENTS.md](AGENTS.md) for agent instructions, [R
 - Save links to external policy guidance and retrieve the linked text when possible. Track links awaiting retrieval, unclear references, missing extraction, and cases with no detected policy as distinct outcomes.
 - Collect course title, number, section, department, program, semester and year, modality, assessment types, and course outcomes. Preserve source wording where useful alongside normalized fields.
 - Use the top-level semester course offerings workbook solely for roster coverage. Ignore other spreadsheet workbooks as syllabus inputs. Count distinct matched roster course codes for coverage and distinguish that count from files and distinct syllabi. The coverage denominator can include roster courses whose syllabi have yet to arrive.
-- Give intake reports readable date-based filenames and place a timestamp through seconds on the date line in CST. Include syllabus, course, and department counts, roster coverage percentage, and policy counts once validated. In **Coverage by unit**, use the roster's owning-unit field and list every unit alphabetically by abbreviation, including zero coverage. Save the abbreviation mapping for reuse. Show each unit as `(3 of 26 captured)` and end with `**Total: XXX of XXXX captured**`.
+- Give intake reports readable date-based filenames and place a timestamp through seconds on the date line in CST. Include syllabus, course, and department counts, roster coverage percentage, and policy counts once validated. Use the roster's owning-unit field for **Coverage by unit** (undergraduate) and **Graduate coverage by unit**. List every unit with roster courses at that level alphabetically by abbreviation, including zero captures. Save the abbreviation mapping for reuse. Show each unit as `(3 of 26 captured)` and end with `**Total: XXX of XXXX captured**`.
 - Report undergraduate first. A syllabus for any explicitly covered course numbered 5000 or above counts as graduate, including a syllabus shared by a 4000-level and a 5000-level course. For roster coverage, assign each course code to its own level. Fall 2026 graduate courses are exempt from LAS template and AI-policy requirements. Keep collecting their evidence and revisit those requirements for later terms.
 - Keep intake, extracted text, local reports and databases, binary source documents, credentials, dependencies, and macOS metadata out of Git. Keep durable instructions and project context in the repository documentation.
 
 ## Implementation progress
 
 - Recursive inventory, single-file and ZIP-member extraction, incremental batch processing, saved extraction JSON and manifests, roster coverage, and interactive review are available. Word extraction covers hyperlinks and tables, with footnotes and endnotes available in refreshed policy-pilot extractions. PDF extraction preserves page text and recovers bordered tables where supported.
-- The latest saved intake run covers 546 files, 496 distinct by hash, against 1,210 distinct roster course codes. A later matcher check resolved all six previously unclassified syllabi. The saved manifest predates that check. The user approved leaving the spring-dated GEOL syllabus in Fall intake as-is.
+- The Fall 2026 intake report covers 546 files, 496 distinct by hash, against 1,210 distinct roster course codes. The refreshed manifest classifies all 496 distinct syllabi by academic level. The user approved leaving the spring-dated GEOL syllabus in Fall intake as-is.
 - The 12-syllabus policy pilot saves source-grounded candidate passages and links. An earlier manual comparison found six syllabi with explicit rules, three with general academic-integrity wording only, and three with no direct candidate. One contextual external link remained unfetched. These are pilot results.
 - OCR, external policy retrieval, SQLite writes, verified purge, and validated corpus-wide policy counts remain pending. Some requested course metadata still needs structured extraction and validation.
 
@@ -46,10 +46,18 @@ Updated December 12, 2026. See [AGENTS.md](AGENTS.md) for agent instructions, [R
 
 ## Next steps
 
-1. Continue the original 12-syllabus policy review, starting with undergraduates. Refresh the intake manifest when a current classification is needed. Count each distinct syllabus with an explicit AI-use rule once and track generic integrity language, contextual mentions, and external references separately.
-2. Save the review and reconcile it against the source evidence. Use it to refine the base workflow before producing full-corpus counts. Defer testing the expanded search vocabulary until the first policy run on all available syllabi, as requested.
-3. Continue work on structured metadata, external-policy evidence, and durable corpus storage. Use the resulting corpus for the first template and policy comparisons.
+1. Continue ingesting available syllabi as new files arrive. Reconcile the intake manifest and roster coverage, and follow up on extraction failures or gaps.
+2. Capture relevant AI-policy language across the whole syllabus and from linked guidance where accessible. Organize verbatim passages by syllabus using course metadata, source type, and source locators. Preserve context, link status, and unresolved extraction issues so the evidence can be checked.
+3. Continue structuring course metadata and saving the evidence in the local corpus. Keep the processing report focused on what was collected, where it came from, and what remains incomplete.
+
+## Deferred analysis
+
+The team review of the 55 possible template edits belongs in the next phase. Save the verified matches and the evidence already assembled for that review. The Word worksheet was too wordy for team use. When team review resumes, design a concise view of the source wording, changes, and relevant context. Policy judgments and shared-language decisions are deferred alongside that review.
 
 ## Keeping context current
 
 When the conversation grows long, before opening a fresh session, or after a significant project decision or milestone, update this file with the new decisions, rationale, progress, and open questions. Refresh HANDOFF.md when the restart point or evidence changes. Keep working commands in README.md and standing agent instructions in AGENTS.md.
+
+### Fall 2026 full-review milestone
+
+The refreshed intake manifest classified all 496 distinct syllabi and recorded 34.5% roster coverage. The expanded-vocabulary test yielded 24 additional passages, with zero additional rules after review. A syllabus-level review found 381 with explicit student AI-use rules. Keep unselected template examples, advice, employer policy referrals, and observed student instructions identifiable in later analysis. See HANDOFF.md for report links and the restart point.

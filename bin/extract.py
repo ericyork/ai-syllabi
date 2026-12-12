@@ -24,6 +24,8 @@ def word_blocks(path):
     flags = ["verify_word_layout_and_nontext_content"]
     with zipfile.ZipFile(path) as package:
         parts = ["word/document.xml"]
+        parts.extend(part for part in ("word/footnotes.xml", "word/endnotes.xml")
+                     if part in package.namelist())
         parts.extend(sorted(name for name in package.namelist()
                             if name.startswith(("word/header", "word/footer"))
                             and name.endswith(".xml")))
@@ -238,6 +240,8 @@ def extract_record(path, source):
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     record = {"source": source, "sha256": digest, "review_flags": flags, "blocks": blocks, "tables": tables}
+    if path.suffix.lower() in {".docx", ".dotx"} or "verify_legacy_word_conversion" in flags:
+        record["wordNotesScanned"] = True
     if "verify_legacy_word_conversion" in flags:
         record["conversion"] = {"from": "doc", "to": "docx", "tool": "LibreOffice"}
     return record

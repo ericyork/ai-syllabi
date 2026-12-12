@@ -4,6 +4,8 @@
 
 Build a local Node.js pipeline for faithful extraction and structured storage of AI policy evidence from Word and PDF syllabi. Pilot with roughly 200 documents and support roughly 2,000 per semester. Analysis and reporting are later phases. Model inference and the primary unit of comparison are open decisions.
 
+The active phase is ingestion, extraction, and evidence organization. Present relevant passages verbatim with source locations, course metadata, and linked guidance status. Review extraction accuracy and completeness as part of this phase. Defer interpretation of template edits, team decisions, judgments about exemplars, and shared-language recommendations until the analysis phase.
+
 ## Intake and retention
 
 - Run the project from this repository. Use semester intake folders such as `intake-26F/`. The existing fall folder is `intake-26Fall/` and has a Desktop alias. Accept both spellings for that term.
@@ -45,7 +47,7 @@ Keep extraction flags as evidence. Routine checks stay in the notes. Use `node s
 - Open source opens a loose original or stages the selected ZIP member as a temporary copy. For PDF evidence with page numbers, open a temporary excerpt and display its original page numbers. Word link evidence provides a search label.
 - When checking the interactive preview, include a PDF inside a ZIP with outlying cells across several pages.
 
-Run `node bin/pilot.mjs intake-26Fall --all` to process the intake available so far. Print a dated report in the terminal and save Markdown and JSON manifests under `reports/`. Compute coverage as distinct matched course codes divided by distinct courses in the semester's top-level offerings workbook. Attribute courses to the roster's owning academic units and list every unit alphabetically by abbreviation at the bottom with collected and roster course counts, including zero coverage. Maintain the reusable roster-label key in `bin/owning-unit-abbreviations.json`. Keep ambiguous matches in the manifest and separate file counts from course counts. Mark policy counts pending until policy evidence is available.
+Run `node bin/pilot.mjs intake-26Fall --all` to process the intake available so far. Print a dated report in the terminal and save Markdown and JSON manifests under `reports/`. Compute coverage as distinct matched course codes divided by distinct courses in the semester's top-level offerings workbook. Attribute courses to the roster's owning academic units and list units alphabetically by abbreviation at the bottom in **Coverage by unit** for undergraduate courses and **Graduate coverage by unit** for graduate courses. Include every unit with roster courses at that level, including zero captures, and end each section with a subtotal. Maintain the reusable roster-label key in `bin/owning-unit-abbreviations.json`. Keep ambiguous matches in the manifest and separate file counts from course counts. Mark policy counts pending until policy evidence is available.
 
 For policy evidence, scan the entire extracted syllabus across every page and Word part, including tables, text boxes, headers, footers, footnotes, and endnotes. Use the policy pilot report to validate detection before publishing policy counts. Keep indirect language, source gaps, and unfetched external references visible.
 

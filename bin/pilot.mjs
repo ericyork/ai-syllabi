@@ -93,6 +93,44 @@ function compareRoster(roster, python, results) {
   }
 }
 
+async function findTemplateComparison(syllabusLevels) {
+  const directory = join(root, 'reports');
+  if (!existsSync(directory)) return null;
+  const undergraduate = new Set(Object.keys(syllabusLevels)
+    .filter(digest => syllabusLevels[digest] === 'undergraduate'));
+  if (!undergraduate.size) return null;
+  const files = (await readdir(directory, { withFileTypes: true }))
+    .filter(file => file.isFile() && /^template-comparison-.*-verified\.json$/.test(file.name));
+  const datedFiles = await Promise.all(files.map(async file => ({
+    name: file.name, modified: (await stat(join(directory, file.name))).mtimeMs,
+  })));
+  datedFiles.sort((a, b) => b.modified - a.modified);
+  for (const { name } of datedFiles) {
+    try {
+      const comparison = JSON.parse(await readFile(join(directory, name), 'utf8'));
+      if (comparison.status !== 'verified_against_user_supplied_template') continue;
+      const review = JSON.parse(await readFile(join(root, comparison.reviewReport), 'utf8'));
+      const reviewed = new Set(review.results.filter(row => row.academicLevel === 'undergraduate')
+        .map(row => row.sha256));
+      if (reviewed.size !== undergraduate.size || [...reviewed].some(digest => !undergraduate.has(digest))) continue;
+      const counts = { exact: 0, embedded: 0, possible_edit: 0, no_close_match: 0 };
+      for (const row of comparison.results) {
+        if (!Object.hasOwn(counts, row.match)) throw new Error(`Unknown match category: ${row.match}`);
+        counts[row.match]++;
+      }
+      return {
+        report: name.replace(/\.json$/, '.md'),
+        templateVersion: comparison.templateSource.version,
+        comparedSyllabi: comparison.results.length,
+        counts,
+      };
+    } catch (error) {
+      console.warn(`Unable to include template comparison ${name}: ${error.message}`);
+    }
+  }
+  return null;
+}
+
 const startedAt = new Date().toISOString();
 const inventory = inspectIntake();
 const roster = await findRoster();
@@ -164,6 +202,9 @@ const completed = results.filter(result => result.status !== 'failed');
 const uniqueSyllabi = new Set(completed.map(result => result.sha256)).size;
 const coverage = compareRoster(roster, python, completed);
 const hasCoverage = coverage.status === 'available';
+const templateComparison = all && hasCoverage
+  ? await findTemplateComparison(coverage.syllabusLevels)
+  : null;
 const finished = new Date();
 const finishedAt = finished.toISOString();
 const { id: runId, lock } = await reserveReportName(all ? 'batch' : 'pilot', finished);
@@ -185,10 +226,25 @@ const summary = {
     names: hasCoverage ? coverage.coveredDepartments : null,
   },
   coveragePercent: hasCoverage ? coverage.percent : null,
+  byLevel: hasCoverage ? coverage.byLevel : null,
+  templateComparison,
   policiesExtracted: null,
 };
 const date = finished.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: reportTimeZone });
 const time = finished.toLocaleTimeString('en-US', { timeStyle: 'medium', timeZone: reportTimeZone });
+function unitCoverageSection(heading, level) {
+  const { coveredCourseCodes, rosterCourseCodes } = coverage.byLevel[level];
+  const units = coverage.departmentCoverage.filter(unit => unit.byLevel[level].totalCourses);
+  return [
+    `## ${heading}`, '',
+    ...units.map(unit => {
+      const { coveredCourses, totalCourses } = unit.byLevel[level];
+      return `- ${unit.abbreviation ?? 'UNMAPPED'} (${coveredCourses} of ${totalCourses} captured)`;
+    }),
+    ...(units.length ? [''] : ['No roster courses at this level.', '']),
+    `**Total: ${coveredCourseCodes} of ${rosterCourseCodes} captured**`, '',
+  ];
+}
 const reportLines = [
   '# Syllabus intake report', '',
   `${date} · ${time} CST`, '',
@@ -216,14 +272,40 @@ const reportLines = [
   `- Unsupported files — ${summary.unsupportedFiles}`,
   `- Inventory issues — ${summary.inventoryIssues}`,
   '- AI policies extracted — pending policy identification', '',
+  ...(templateComparison ? [
+    '## Verified AI-policy template comparison', '',
+    `${templateComparison.comparedSyllabi} undergraduate syllabi with explicit AI-use rules compared with the Iowa State University template.`,
+    templateComparison.templateVersion.replace(/^Format updated: /, 'Template version — '), '',
+    '| Closest match | Syllabi |',
+    '| --- | ---: |',
+    `| Standalone exact match | ${templateComparison.counts.exact} |`,
+    `| Full example within a longer passage | ${templateComparison.counts.embedded} |`,
+    `| Possible edit | ${templateComparison.counts.possible_edit} |`,
+    `| No close match | ${templateComparison.counts.no_close_match} |`,
+    '',
+    `[Full comparison and examples](${templateComparison.report})`, '',
+  ] : []),
+  ...(hasCoverage ? [
+    '## Coverage by academic level', '',
+    '| Level | Distinct syllabi | Roster course codes captured |',
+    '| --- | ---: | ---: |',
+    ...['undergraduate', 'graduate', 'unclassified'].filter(level =>
+      level !== 'unclassified' || coverage.byLevel[level].distinctSyllabi
+    ).map(level => {
+      const { distinctSyllabi, coveredCourseCodes, rosterCourseCodes } = coverage.byLevel[level];
+      const label = level[0].toUpperCase() + level.slice(1);
+      return `| ${label} | ${distinctSyllabi} | ${rosterCourseCodes ? `${coveredCourseCodes} of ${rosterCourseCodes}` : '—'} |`;
+    }),
+    '',
+    'A syllabus with a 5000-level or higher course number counts as graduate. The roster column groups each course code by its own number.',
+    '',
+  ] : []),
   `Report saved at ${report}`,
   `Run manifest at ${manifest}`, '',
-  '## Coverage by unit', '',
-  ...(hasCoverage
-    ? coverage.departmentCoverage.map(({ abbreviation, coveredCourses, totalCourses }) =>
-        `- ${abbreviation ?? 'UNMAPPED'} (${coveredCourses} of ${totalCourses} captured)`)
-    : ['Unavailable without a semester roster.']),
-  ...(hasCoverage ? ['', `**Total: ${coverage.coveredCourses} of ${coverage.totalCourses} captured**`] : []),
+  ...(hasCoverage ? [
+    ...unitCoverageSection('Coverage by unit', 'undergraduate'),
+    ...unitCoverageSection('Graduate coverage by unit', 'graduate'),
+  ] : ['## Coverage by unit', '', 'Unavailable without a semester roster.']),
   ...(hasCoverage && coverage.departmentCoverage.some(unit => !unit.abbreviation)
     ? ['', 'UNMAPPED units need entries in bin/owning-unit-abbreviations.json. Their roster names are in the manifest.']
     : []),

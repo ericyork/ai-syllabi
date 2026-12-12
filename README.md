@@ -62,7 +62,11 @@ Rerun this as files arrive. The command prints a dated report in the terminal an
 
 Put one `Course Offerings.xlsx` workbook at the top level of the semester intake folder. A filename can include the term and college, as in `2026fall LAS course offerings.xlsx`. Other workbooks are ignored. The roster must have `Course`, `Academic Period`, and `Owning Academic Unit` columns and cover one term.
 
-The report divides distinct roster courses with a matched syllabus by all distinct courses in the workbook. It reports file counts separately, so duplicate documents and multiple sections cannot inflate the percentage. Course matches use explicit course labels, leading headings, or a clear filename. Unidentified and conflicting matches stay out of the numerator and are recorded in the manifest. The bottom of the report lists owning units alphabetically by abbreviation, with counts such as `STAT (30 of 53 captured)`. The reusable key is `bin/owning-unit-abbreviations.json`, and the manifest retains the original roster labels. AI policy counts remain pending.
+The report divides distinct roster courses with a matched syllabus by all distinct courses in the workbook. It reports file counts separately, so duplicate documents and multiple sections cannot inflate the percentage. Course matches use explicit course labels, leading headings, or a clear filename. Unidentified and conflicting matches stay out of the numerator and are recorded in the manifest. The bottom of the report lists undergraduate courses in **Coverage by unit** and graduate courses in **Graduate coverage by unit**. Each section lists owning units alphabetically by abbreviation, including units with zero captured courses at that level, and gives a subtotal. Unit counts appear as `STAT (30 of 53 captured)`. The reusable key is `bin/owning-unit-abbreviations.json`, and the manifest retains the original roster labels. AI policy counts remain pending.
+
+Full intake reports include a verified AI-policy template comparison above the coverage sections when the comparison was generated from the same undergraduate syllabus set.
+
+The academic-level table lists undergraduate first. A syllabus covering any course numbered 5000 or above is graduate, including a shared 4000/5000 syllabus. The syllabus counts deduplicate by file content. The separate roster coverage column groups course codes by each code’s own number, so a shared syllabus can capture codes in both rows.
 
 ## Review a pilot batch
 
@@ -87,6 +91,29 @@ node syllabi-review stats
 The queue groups questions by document and puts failed or incomplete extractions first. Below-threshold inferences and nonempty cells outside a detected grid also get queued. The remaining observations stay in the extraction notes. Confidence is ordinal. Review findings accumulate under `data/review-feedback/`. A correction closes the queue item and records its details for future use. The extraction itself remains the original evidence.
 
 Use the outcome counts to tune individual rules in `bin/review-rules.mjs`. Increment a rule's version when changing it so new decisions can be evaluated alongside historical results. Use `unresolved` to leave an issue open.
+
+## Pilot AI-policy extraction
+
+```sh
+.venv/bin/python bin/policy-pilot.py reports/batch-12-12-26.json --refresh
+```
+
+The pilot selects up to 12 distinct syllabi from different sources and formats, including some with direct AI mentions, indirect wording, and no candidate found. It scans every extracted text block and saves exact candidate wording, source locations, and relevant link targets in a dated JSON report. `--refresh` reads the selected originals again to include Word footnotes and endnotes. The report identifies source gaps and unfetched links. Candidates need review before they are counted as policies. The pilot uses the intake manifest's syllabus-level classification and shows outcomes separately for undergraduate and graduate syllabi. For Fall 2026, graduate template and AI-policy requirements are marked not required. Other terms need their own requirement information.
+
+To test expanded vocabulary on the same sample, run `.venv/bin/python bin/policy-pilot.py INTAKE_MANIFEST --compare POLICY_PILOT_REPORT`. It compares both searches against the same saved text and reports only additional candidates. Broad terms such as automation and robotics require nearby rule and coursework language.
+
+## Export the evidence index
+
+From the repository root, use the saved full policy-search report to build a filterable Excel workbook.
+
+```sh
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python bin/evidence-index.py reports/policy-search-full-12-12-26.json \
+  --ocr reports/stat-5279-ocr-12-12-26.json \
+  --output reports/ai-policy-evidence-index-26F.xlsx
+```
+
+The **Passages** tab lists the captured text, course, location, related heading, and available links. Standalone AI headings without linked guidance are omitted from the passage list. Headings and list introductions can still appear as context. The **Syllabi** tab includes every distinct source in the search, with its passage count and extraction status. The optional `--ocr` argument adds a reference to a saved OCR supplement for that source. **Search match** describes how the passage was detected. The index uses saved evidence and can be regenerated after processing an updated intake. Course identifiers found in the document remain visible even when the roster has no match. Separate columns retain roster matches, course-like filename text, and the course identification status.
 
 ## Status
 

@@ -15,8 +15,10 @@ SHEET = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 COURSE = re.compile(r"^([A-Z][A-Z&]+)\s+(\d{3,4}[A-Z]{0,2})\b", re.IGNORECASE)
 DESIGNATOR = re.compile(
-    r"^course\s+(?:designator|designation|code|number|id|prefix\s+and\s+number|section)"
-    r"(?:\s*[:–—-]\s*|\s+(?=[A-Z]+\s*\d)|$)", re.IGNORECASE)
+    r"^course(?:\s*:\s*|\s+(?:designators?|designations?|codes?|numbers?|id|prefix\s+and\s+number|section)"
+    r"(?:\s*[:–—-]\s*|\s+(?=[A-Z]+\s*\d)|$))", re.IGNORECASE)
+BARE_DESIGNATOR = re.compile(r"[A-Z][A-Z&]+(?:\s*/\s*[A-Z][A-Z&]+)*\s+"
+                             r"\d{3,4}[A-Z]{0,2}(?:\s*/\s*\d{4}[A-Z]{0,2})*", re.I)
 BODY_HEADING = re.compile(r"^(?:course description|learning outcomes|prerequisites)\s*:?", re.IGNORECASE)
 NON_IDENTITY = re.compile(r"\b(?:prerequisites?|co-requisites?|prior completion)\b", re.IGNORECASE)
 
@@ -99,17 +101,69 @@ def syllabus_lines(blocks):
                 yield line.strip(), {key: block[key] for key in ("page", "part", "paragraph") if key in block}
 
 
-def identify_course(result, roster, pattern):
+# Common shorthand in the Fall 2026 source documents.
+SUBJECT_ALIASES = {"BIOLOGY": "BIOL", "MUS": "MUSIC", "PMAT": "MATH"}
+LEVEL_ORDER = ("undergraduate", "graduate", "unclassified")
+SHARED_SUBJECTS = re.compile(r"((?:\b[A-Z][A-Z&]+\s*/\s*)+)$", re.IGNORECASE)
+SHARED_NUMBERS = re.compile(r"(?:\s*/\s*\d{4}[A-Z]{0,2}\b)+", re.IGNORECASE)
+
+
+def course_level(code):
+    return "graduate" if int(re.match(r"\d+", code.split()[-1])[0]) >= 5000 else "undergraduate"
+
+
+def preceding_subjects(text, subjects):
+    shared = SHARED_SUBJECTS.search(text)
+    if shared and all(part.strip().upper() in subjects for part in shared[0].split("/") if part.strip()):
+        return [part.strip().upper() for part in shared[0].split("/") if part.strip()]
+    return []
+
+
+def course_codes(text, pattern, subjects, aliases):
+    codes = set()
+    for match in pattern.finditer(text):
+        subject, number = match.groups()
+        shared = preceding_subjects(text[:match.start()], subjects)
+        additional = SHARED_NUMBERS.match(text, match.end())
+        numbers = [number.upper()]
+        if additional:
+            numbers.extend(part.strip().upper() for part in additional[0].split("/") if part.strip())
+        for prefix in [*shared, subject.upper()]:
+            canonical = aliases.get(prefix, prefix)
+            codes.update(f"{canonical} {number}" for number in numbers)
+    return sorted(codes)
+
+
+def level_summary(courses, matched, decisions):
+    levels_by_hash = {}
+    for decision in decisions:
+        levels = levels_by_hash.setdefault(decision["sha256"], set())
+        if decision["academicLevel"] != "unclassified":
+            levels.add(decision["academicLevel"])
+    syllabus_levels = {digest: next(iter(levels)) if len(levels) == 1 else "unclassified"
+                       for digest, levels in levels_by_hash.items()}
+    return {
+        level: {
+            "distinctSyllabi": sum(value == level for value in syllabus_levels.values()),
+            "coveredCourseCodes": sum(course_level(code) == level for code in matched),
+            "rosterCourseCodes": sum(course_level(code) == level for code in courses),
+        } for level in LEVEL_ORDER
+    }, syllabus_levels
+
+
+def identify_course(result, roster, pattern, subjects, aliases):
     with Path(result["output"]).open(encoding="utf-8") as stream:
         blocks = json.load(stream)["extraction"]["blocks"]
 
     def codes(text):
-        return sorted({" ".join(found.groups()).upper() for found in pattern.finditer(text)})
+        return course_codes(text, pattern, subjects, aliases)
 
     def decision(candidates, method, text, locator=None):
         matches = [code for code in candidates if code in roster]
         return {"status": "matched" if matches else "not_in_roster",
                 "codes": matches, "candidates": candidates, "method": method,
+                "academicLevel": "graduate" if any(course_level(code) == "graduate" for code in candidates)
+                else "undergraduate",
                 "text": text, "locator": locator}
 
     lines = []
@@ -124,11 +178,20 @@ def identify_course(result, roster, pattern):
         if not label:
             continue
         value = line[label.end():].strip()
-        if not value and index + 1 < len(lines):
-            value, locator = lines[index + 1]
-        candidates = codes(value) if len(value) <= 180 else []
+        values = [(value, locator)] if value else []
+        for offset, (next_line, next_location) in enumerate(lines[index + 1:]):
+            if not BARE_DESIGNATOR.fullmatch(next_line) and (values or offset):
+                break
+            if not values and not codes(NON_IDENTITY.split(next_line, maxsplit=1)[0]):
+                break
+            values.append((next_line, next_location))
+        candidates = sorted({code for value, _ in values if len(value) <= 180
+                             for code in codes(NON_IDENTITY.split(value, maxsplit=1)[0])})
         if candidates:
-            return decision(candidates, "explicit_course_label", value, locator)
+            text = "\n".join(value for value, _ in values)
+            locations = [location for _, location in values]
+            return {**decision(candidates, "explicit_course_label", text, locations[0]),
+                    "locations": locations}
 
     for line, locator in lines[:16]:
         if BODY_HEADING.match(line):
@@ -137,7 +200,7 @@ def identify_course(result, roster, pattern):
         if not first or len(line) > 180:
             continue
         prefix = line[:first.start()].strip(" :–—-")
-        if prefix and not re.search(r"\bsyllabus\b", line, re.IGNORECASE):
+        if prefix and not preceding_subjects(line[:first.start()], subjects) and not re.search(r"\bsyllabus\b", line, re.IGNORECASE):
             continue
         candidates = codes(NON_IDENTITY.split(line, maxsplit=1)[0])
         if not candidates:
@@ -156,26 +219,40 @@ def identify_course(result, roster, pattern):
 def coverage(path, results):
     content = path.read_bytes()
     courses, term, row_count = load_roster(content)
-    subjects = sorted({code.split()[0] for code in courses}, key=lambda value: (-len(value), value))
-    pattern = re.compile(r"(?<![A-Z0-9])(" + "|".join(map(re.escape, subjects)) +
+    subjects = {code.split()[0] for code in courses}
+    aliases = {alias: canonical for alias, canonical in SUBJECT_ALIASES.items()
+               if alias not in subjects and canonical in subjects}
+    subjects.update(aliases)
+    subject_pattern = sorted(subjects, key=lambda value: (-len(value), value))
+    pattern = re.compile(r"(?<![A-Z0-9])(" + "|".join(map(re.escape, subject_pattern)) +
                          r")[ \t_.-]*(\d{3,4}[A-Z]{0,2})(?![A-Z0-9])", re.IGNORECASE)
     decisions = []
     matched = set()
     for result in results:
-        evidence = identify_course(result, courses, pattern)
+        evidence = identify_course(result, courses, pattern, subjects, aliases)
         matched.update(evidence["codes"])
-        decisions.append({"path": result["path"], "archive": result.get("archive"), **evidence})
+        decisions.append({"path": result["path"], "archive": result.get("archive"),
+                          "sha256": result["sha256"], "academicLevel": "unclassified", **evidence})
+    by_level, syllabus_levels = level_summary(courses, matched, decisions)
     departments = {}
     for code, units in courses.items():
         for unit in units:
             departments.setdefault(unit, set()).add(code)
     key = Path(__file__).with_name("owning-unit-abbreviations.json")
     abbreviations = json.loads(key.read_text(encoding="utf-8"))
-    department_coverage = [
-        {"name": unit, "abbreviation": abbreviations.get(unit),
-         "coveredCourses": len(codes & matched), "totalCourses": len(codes)}
-        for unit, codes in departments.items()
-    ]
+    department_coverage = []
+    for unit, codes in departments.items():
+        counts_by_level = {}
+        for level in ("undergraduate", "graduate"):
+            level_codes = {code for code in codes if course_level(code) == level}
+            counts_by_level[level] = {
+                "coveredCourses": len(level_codes & matched), "totalCourses": len(level_codes),
+            }
+        department_coverage.append({
+            "name": unit, "abbreviation": abbreviations.get(unit),
+            "coveredCourses": len(codes & matched), "totalCourses": len(codes),
+            "byLevel": counts_by_level,
+        })
     department_coverage.sort(key=lambda unit: (not unit["abbreviation"],
                                                 (unit["abbreviation"] or unit["name"]).casefold()))
     covered_units = [unit["name"] for unit in department_coverage if unit["coveredCourses"]]
@@ -190,7 +267,7 @@ def coverage(path, results):
                                  for unit in sorted(set(departments) - set(covered_units))],
         "matchedFiles": sum(bool(item["codes"]) for item in decisions),
         "unmatchedFiles": sum(not item["codes"] for item in decisions),
-        "matches": decisions,
+        "byLevel": by_level, "syllabusLevels": syllabus_levels, "matches": decisions,
     }
 
 
