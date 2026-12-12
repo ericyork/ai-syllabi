@@ -46,3 +46,11 @@ Keep extraction flags as evidence. Routine checks stay in the notes. Use `node s
 - When checking the interactive preview, include a PDF inside a ZIP with outlying cells across several pages.
 
 Run `node bin/pilot.mjs intake-26Fall --all` to process the intake available so far. Print a dated report in the terminal and save Markdown and JSON manifests under `reports/`. Compute coverage as distinct matched course codes divided by distinct courses in the semester's top-level offerings workbook. Attribute courses to the roster's owning academic units and list every unit alphabetically by abbreviation at the bottom with collected and roster course counts, including zero coverage. Maintain the reusable roster-label key in `bin/owning-unit-abbreviations.json`. Keep ambiguous matches in the manifest and separate file counts from course counts. Mark policy counts pending until policy evidence is available.
+
+For policy evidence, scan the entire extracted syllabus across every page and Word part, including tables, text boxes, headers, footers, footnotes, and endnotes. Use the policy pilot report to validate detection before publishing policy counts. Keep indirect language, source gaps, and unfetched external references visible.
+
+Report undergraduate before graduate. Classify a syllabus as graduate when a course it explicitly covers is numbered 5000 or above, including a shared 4000/5000 syllabus. Count each distinct syllabus once. Separately group roster coverage by each course code’s own number. Keep uncertain syllabus levels unclassified. For Fall 2026, graduate syllabi are exempt from the LAS template and AI-policy requirements. Continue extracting them in full.
+
+## Project continuity
+
+Read CONTEXT.md for project objectives, decisions and rationale, and open questions. Read HANDOFF.md for the latest working state and restart point. When conversation context grows long, before starting a fresh session, or after a significant decision or milestone, refresh CONTEXT.md and update HANDOFF.md if the restart point has changed.
