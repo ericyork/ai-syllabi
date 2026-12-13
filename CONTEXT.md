@@ -15,3 +15,7 @@ The standing evidence and retention requirements are in [AGENTS.md](AGENTS.md). 
 ## Chat continuity
 
 At project milestones and session transitions, save a dated summary with the full chat transcript. The user selected this format on December 13, 2026. Checkpoints are local and Git-ignored.
+
+## First v10 task
+
+The semester Course Offerings workbook is the first required input. Task 1 makes the sortable course-section directory for the semester, with eligible undergraduate sections grouped by owning unit and course within each tab. Keep Online and Standard Meeting Pattern section rows. Route Experiential and Internship, and Lab and Laboratory, into their respective tabs by Instructional Format. Preserve graduate and other excluded rows in the source workbook. The Fall 2026 trial is complete. The [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) records the detailed rules and counts.

@@ -4,7 +4,7 @@ Updated December 13, 2026.
 
 The checkout is on local branch `v10`, forked from `main` at `57aefd5`. The verified pre-v10 Git bundle is at `work/archive/pre-v10-57aefd5.bundle`.
 
-Resume by recording the user's first operation and its input and output contract in [docs/workflow.md](docs/workflow.md). The operation sequence and delivery formats are pending the user's specification.
+Task 1 is implemented and the Fall 2026 trial is saved at `reports/course-directory-Fall26.xlsx`. It has 2,329 eligible undergraduate course sections across three tabs. The [workflow spec](docs/workflow.md#task-1-semester-course-directory) records the command, rules, and trial counts. Resume with the user's feedback on the trial or specification of Task 2.
 
 After updating this handoff, run `node bin/checkpoint.mjs` to save it with the current session's chat transcript.
 

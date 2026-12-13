@@ -15,6 +15,14 @@
 
 The existing PDF extractor uses Poppler's `pdftotext` and `pdfinfo`. LibreOffice's `soffice` converts legacy Word files. The existing extractor can fall back to macOS `textutil` for plain text and flags the result for review. Local paths, environment settings, and ignore rules carry forward.
 
+## Task 1. Build the semester course directory
+
+```sh
+.venv/bin/python bin/semester-course-directory.py intake-26Fall
+```
+
+This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Offerings workbook. See the [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) for the required columns, filtering rules, and verification.
+
 ## Previous workflow
 
 The baseline is commit `57aefd5` on `main`. A verified Git bundle of that baseline is in `work/archive/pre-v10-57aefd5.bundle`. It contains the tracked project history. The local intake, corpus, reports, and environment stay in their existing directories.
