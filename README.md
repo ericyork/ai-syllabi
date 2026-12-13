@@ -13,7 +13,7 @@
 | `reports/` | Local manifests, reports, and the evidence workbook |
 | `work/` | Local staging and checkpoints |
 
-The existing PDF extractor uses Poppler's `pdftotext` and `pdfinfo`. LibreOffice's `soffice` converts legacy Word files. The existing extractor can fall back to macOS `textutil` for plain text and flags the result for review. Local paths, environment settings, and ignore rules carry forward.
+Task 1 uses XlsxWriter from the existing Python environment. The established document utilities for future extraction work are Poppler's `pdftotext` and `pdfinfo` and LibreOffice's `soffice`.
 
 ## Task 1. Build the semester course directory
 
@@ -27,7 +27,7 @@ This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Of
 
 The baseline is commit `57aefd5` on `main`. A verified Git bundle of that baseline is in `work/archive/pre-v10-57aefd5.bundle`. It contains the tracked project history. The local intake, corpus, reports, and environment stay in their existing directories.
 
-The existing commands and modules remain available during design. To see the baseline operating guide, run `git show 57aefd5:README.md`. The [v10 workflow spec](docs/workflow.md) will identify which pieces the new process uses.
+The previous commands and modules live on `main` and in the bundle. Run `git show 57aefd5:README.md` for the baseline operating guide or switch to `main` to run that workflow. Task 1's worksheet reader is the module carried forward into `v10`.
 
 ## Chat checkpoints
 
