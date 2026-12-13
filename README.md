@@ -9,8 +9,8 @@
 | `package.json` | Node.js ES module configuration |
 | `requirements.txt` and `.venv/` | Pinned Python dependencies and the local environment |
 | `intake-26Fall/` | Current semester drop folder, also accessible through the Desktop alias |
-| `data/` | Local extractions, evidence, and reference materials |
-| `reports/` | Local manifests, reports, and the evidence workbook |
+| `data/` | Reserved for future v10 corpus files |
+| `reports/` | v10 outputs, starting with the semester course directory |
 | `work/` | Local staging and checkpoints |
 
 Task 1 uses XlsxWriter from the existing Python environment. The established document utilities for future extraction work are Poppler's `pdftotext` and `pdfinfo` and LibreOffice's `soffice`.
@@ -25,9 +25,9 @@ This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Of
 
 ## Previous workflow
 
-The baseline is commit `57aefd5` on `main`. A verified Git bundle of that baseline is in `work/archive/pre-v10-57aefd5.bundle`. It contains the tracked project history. The local intake, corpus, reports, and environment stay in their existing directories.
+The baseline is commit `57aefd5` on `main`. A verified Git bundle of that baseline is in `work/archive/pre-v10-57aefd5.bundle`. It contains the tracked project history.
 
-The previous commands and modules live on `main` and in the bundle. Run `git show 57aefd5:README.md` for the baseline operating guide or switch to `main` to run that workflow. Task 1's worksheet reader is the module carried forward into `v10`.
+The previous corpus and reports are in the sibling `../ai-syllabi-pre-v10-archive/` directory, with their original `data/` and `reports/` paths and a verified `sha256.json` index. Run `git show 57aefd5:README.md` for the baseline operating guide. To resume that workflow, use `main` and restore the needed archived files to their original paths.
 
 ## Chat checkpoints
 

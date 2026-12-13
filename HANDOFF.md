@@ -8,4 +8,4 @@ Task 1 is implemented and the Fall 2026 trial is saved at `reports/course-direct
 
 After updating this handoff, run `node bin/checkpoint.mjs` to save it with the current session's chat transcript.
 
-The previous workflow runs on `main`. Its paused **Needs review** queue starts with ADVRT 3340. For its exact passages, evidence files, and review instructions, run `git show 57aefd5:HANDOFF.md`.
+The previous workflow runs on `main`. Its corpus and reports are in `../ai-syllabi-pre-v10-archive/`, with their original relative paths and a verified checksum index. Its paused **Needs review** queue starts with ADVRT 3340. For its exact passages, evidence files, and review instructions, run `git show 57aefd5:HANDOFF.md`.
