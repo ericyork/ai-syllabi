@@ -2,6 +2,7 @@
 
 import argparse
 from itertools import groupby
+import json
 from pathlib import Path
 import re
 from string import ascii_uppercase
@@ -18,6 +19,7 @@ from xlsx_rows import workbook_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
+UNIT_KEY = ROOT / "bin" / "owning-unit-abbreviations.json"
 OFFERINGS_NAME = re.compile(r"course[\s_.-]*offern?ings.*\.xlsx$", re.I)
 EXPERIENTIAL_TAB = "Experiential and Internship"
 FORMAT_TABS = {
@@ -29,10 +31,10 @@ FORMAT_TABS = {
 }
 TAB_NAMES = ("Undergraduate", EXPERIENTIAL_TAB, "Independent Study", "Labs", "Graduate")
 COLUMNS = (
-    ("Owning Academic Unit", 31), ("Course", 14), ("Section", 10),
-    ("Section Title", 43), ("Instructor", 25), ("Instructional Format", 18),
-    ("Delivery Mode", 15), ("Meeting Type", 20), ("Meeting Pattern", 28),
-    ("Academic Period", 16), ("Number of Enrollments", 17),
+    ("Owning Unit", 274), ("Course", 103), ("Section", 75),
+    ("Section Title", 306), ("Instructor", 180), ("Format", 131),
+    ("Delivery", 110), ("Meeting Type", 124), ("Meeting Pattern", 201),
+    ("Semester", 102), ("Enrolled", 75),
 )
 SOURCE_HEADERS = (
     ("owning academic unit",), ("course",), ("course section",),
@@ -164,6 +166,37 @@ def section_order(record):
     return record.unit.casefold(), record.course, section, record.section
 
 
+def owning_unit_codes(records):
+    known = json.loads(UNIT_KEY.read_text(encoding="utf-8"))
+    subjects_by_unit = {}
+    for section in records:
+        if section.unit not in known:
+            subjects = subjects_by_unit.setdefault(section.unit, set())
+            subjects.add(section.course.rsplit(maxsplit=1)[0])
+
+    guesses = {}
+    for unit, subjects in sorted(subjects_by_unit.items()):
+        prefix = unit.partition(" - ")[0]
+        if prefix != unit and re.fullmatch(r"[A-Z][A-Z&/0-9 ]{0,11}", prefix):
+            guesses[unit] = prefix
+        elif len(subjects) == 1:
+            guesses[unit] = next(iter(subjects))
+        else:
+            words = re.findall(r"[A-Za-z0-9]+", unit.upper())
+            ignored = {"AND", "DEPARTMENT", "FOR", "OF", "PROGRAM", "S", "SCHOOL", "THE"}
+            guesses[unit] = "".join(word[0] for word in words if word not in ignored) or sorted(subjects)[0]
+    return known | guesses, guesses
+
+
+def display_section(section, units):
+    times = [line.strip() for line in section.meeting_pattern.splitlines() if line.strip()]
+    return section._replace(
+        unit=units[section.unit],
+        meeting_type="Standard" if section.meeting_type.casefold() == "standard meeting pattern" else section.meeting_type,
+        meeting_pattern=" · ".join(times),
+    )
+
+
 def group_sections(records):
     sheets = {name: [] for name in TAB_NAMES}
     for section in sorted(records, key=section_order):
@@ -178,25 +211,29 @@ def group_sections(records):
 
 def add_sheet(workbook, name, sections):
     sheet = workbook.add_worksheet(name)
+    header_font = {"font_name": "Inter", "font_size": 12, "bg_color": "#808080"}
     header = workbook.add_format({
-        "bg_color": "#24445D", "font_color": "white", "bold": True,
+        **header_font, "font_color": "white", "bold": True,
         "text_wrap": True, "valign": "vcenter",
     })
+    body_font = {"font_name": "Calibri", "font_size": 12}
+    body = workbook.add_format(body_font)
     styles = {
         (stripe, first, last): workbook.add_format({
-            "bg_color": fill, "valign": "top", "text_wrap": True,
+            **body_font, "bg_color": fill, "valign": "top", "text_wrap": True,
             "left": 1, "right": 1, "top": int(first), "bottom": int(last),
             "border_color": "#A9B6C1",
         })
-        for stripe, fill in enumerate(("#FFFFFF", "#EAF0F5"))
+        for stripe, fill in enumerate(("#FFFFFF", "#D9D9D9"))
         for first in (False, True) for last in (False, True)
     }
     sheet.write_row(0, 0, [label for label, _ in COLUMNS], header)
-    sheet.set_row(0, 34)
+    sheet.set_row(0, 34, workbook.add_format(header_font))
+    sheet.set_default_row(16)
     sheet.freeze_panes(1, 3)
     sheet.autofilter(0, 0, len(sections), len(COLUMNS) - 1)
     for column, (_, width) in enumerate(COLUMNS):
-        sheet.set_column(column, column, width)
+        sheet.set_column_pixels(column, column, width, body)
 
     row_number = 1
     for group_index, (_, group) in enumerate(groupby(sections, key=lambda row: (row.unit, row.course))):
@@ -207,7 +244,7 @@ def add_sheet(workbook, name, sections):
             if sheet.write_row(row_number, 0, values, style):
                 raise ValueError(f"{name} row {row_number + 1} exceeds Excel's cell limits.")
             lines = max(
-                sum(max(1, len(wrap(line, width - 4))) for line in str(value).split("\n"))
+                sum(max(1, len(wrap(line, width // 7 - 4))) for line in str(value).split("\n"))
                 for value, (_, width) in zip(values, COLUMNS)
             )
             sheet.set_row(row_number, min(405, lines * 15 + 5))
@@ -246,7 +283,8 @@ def main():
         output = args.output or ROOT / "reports" / f"course-directory-{period}.xlsx"
         if output.suffix.lower() != ".xlsx" or output.resolve() == source.resolve():
             raise ValueError("Output must be an XLSX path separate from the source workbook.")
-        sheets = group_sections(records)
+        units, guesses = owning_unit_codes(records)
+        sheets = group_sections(display_section(section, units) for section in records)
         save_directory(output, sheets)
     except (OSError, ValueError, IndexError, KeyError, ParseError, BadZipFile, XlsxWriterException) as error:
         parser.exit(1, f"Task 1: {error}\n")
@@ -256,6 +294,10 @@ def main():
     print(f"Saved and verified: {output}")
     for name, sections in sheets.items():
         print(f"  {name}: {len(sections):,} sections")
+    if guesses:
+        print("Owning unit abbreviations to confirm:")
+        for unit, abbreviation in guesses.items():
+            print(f"  {unit}: {abbreviation}")
 
 
 if __name__ == "__main__":

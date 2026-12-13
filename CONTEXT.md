@@ -21,3 +21,5 @@ At project milestones and session transitions, save a dated summary with the ful
 ## First v10 task
 
 The semester Course Offerings workbook is the first required input. Task 1 makes a sortable directory with every unique section represented in one tab. Graduate status takes priority. Within undergraduate courses, Instructional Format controls the Independent Study, Labs, and Experiential and Internship tabs. Remaining Arranged sections go to Experiential and Internship. The [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) records the detailed rules and revised Fall 2026 counts.
+
+The user's Fall 2026 Undergraduate tab supplies the formatting for future workbooks. Apply its fonts, gray palette, widths, and short labels to every tab. Display owning unit abbreviations, sort by those abbreviations, and separate meeting times with a middle dot. All 42 Fall 2026 owning units matched the existing project key.
