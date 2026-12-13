@@ -1,5 +1,7 @@
 # AI syllabus policy agent
 
+On branch `v10`, record the user-specified operations and their contracts in [docs/workflow.md](docs/workflow.md). The commands below describe the pre-v10 pipeline and can be used when working with its existing outputs. Start v10 work from [HANDOFF.md](HANDOFF.md).
+
 ## Current scope
 
 Build a local Node.js pipeline for faithful extraction and structured storage of AI policy evidence from Word and PDF syllabi. Pilot with roughly 200 documents and support roughly 2,000 per semester. Analysis and reporting are later phases. Model inference and the primary unit of comparison are open decisions.
@@ -58,3 +60,5 @@ Report undergraduate before graduate. Classify a syllabus as graduate when a cou
 ## Project continuity
 
 Read CONTEXT.md for project objectives, decisions and rationale, and open questions. Read HANDOFF.md for the latest working state and restart point. When conversation context grows long, before starting a fresh session, or after a significant decision or milestone, refresh CONTEXT.md and update HANDOFF.md if the restart point has changed.
+
+On `v10`, run `node bin/checkpoint.mjs` after those updates to save a dated summary and the full chat transcript through that point. See [README.md](README.md#chat-checkpoints) for the transcript source and bundle location.
