@@ -1,7 +1,7 @@
 """Task 1: Build the course-section directory for a semester."""
 
 import argparse
-from itertools import groupby
+from functools import cache
 import json
 from pathlib import Path
 import re
@@ -30,11 +30,13 @@ FORMAT_TABS = {
     "laboratory": "Labs",
 }
 TAB_NAMES = ("Undergraduate", EXPERIENTIAL_TAB, "Independent Study", "Labs", "Graduate")
+UNIT_BORDER = "#404040"
+COURSE_BORDER = "#A9B6C1"
 COLUMNS = (
-    ("Owning Unit", 274), ("Course", 103), ("Section", 75),
+    ("Owning Unit", 118), ("Course", 103), ("Section", 75),
     ("Section Title", 306), ("Instructor", 180), ("Format", 131),
     ("Delivery", 110), ("Meeting Type", 124), ("Meeting Pattern", 201),
-    ("Semester", 102), ("Enrolled", 75),
+    ("Semester", 106), ("Enrolled", 88),
 )
 SOURCE_HEADERS = (
     ("owning academic unit",), ("course",), ("course section",),
@@ -209,6 +211,14 @@ def group_sections(records):
     return sheets
 
 
+def horizontal_border(section, adjacent):
+    if adjacent is None or section.unit != adjacent.unit:
+        return UNIT_BORDER
+    if section.course != adjacent.course:
+        return COURSE_BORDER
+    return None
+
+
 def add_sheet(workbook, name, sections):
     sheet = workbook.add_worksheet(name)
     header_font = {"font_name": "Inter", "font_size": 12, "bg_color": "#808080"}
@@ -218,37 +228,49 @@ def add_sheet(workbook, name, sections):
     })
     body_font = {"font_name": "Calibri", "font_size": 12}
     body = workbook.add_format(body_font)
-    styles = {
-        (stripe, first, last): workbook.add_format({
-            **body_font, "bg_color": fill, "valign": "top", "text_wrap": True,
-            "left": 1, "right": 1, "top": int(first), "bottom": int(last),
-            "border_color": "#A9B6C1",
-        })
-        for stripe, fill in enumerate(("#FFFFFF", "#D9D9D9"))
-        for first in (False, True) for last in (False, True)
-    }
+
+    @cache
+    def cell_style(stripe, top, bottom, left, right):
+        options = {
+            **body_font, "bg_color": ("#FFFFFF", "#F2F2F2")[stripe],
+            "valign": "top", "text_wrap": True,
+        }
+        for side, color in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
+            if color:
+                options[side] = 1
+                options[f"{side}_color"] = color
+        return workbook.add_format(options)
+
+    last_column = len(COLUMNS) - 1
     sheet.write_row(0, 0, [label for label, _ in COLUMNS], header)
     sheet.set_row(0, 34, workbook.add_format(header_font))
     sheet.set_default_row(16)
     sheet.freeze_panes(1, 3)
-    sheet.autofilter(0, 0, len(sections), len(COLUMNS) - 1)
+    sheet.autofilter(0, 0, len(sections), last_column)
     for column, (_, width) in enumerate(COLUMNS):
         sheet.set_column_pixels(column, column, width, body)
 
-    row_number = 1
-    for group_index, (_, group) in enumerate(groupby(sections, key=lambda row: (row.unit, row.course))):
-        block = list(group)
-        for index, section in enumerate(block):
-            values = section[:-1]
-            style = styles[group_index % 2, index == 0, index == len(block) - 1]
-            if sheet.write_row(row_number, 0, values, style):
+    stripe = 1
+    for index, section in enumerate(sections):
+        row_number = index + 1
+        previous = sections[index - 1] if index else None
+        following = sections[row_number] if row_number < len(sections) else None
+        top = horizontal_border(section, previous)
+        bottom = horizontal_border(section, following)
+        if top:
+            stripe = 1 - stripe
+
+        values = section[:-1]
+        for column, value in enumerate(values):
+            left = UNIT_BORDER if column == 0 else COURSE_BORDER
+            right = UNIT_BORDER if column == last_column else COURSE_BORDER
+            if sheet.write(row_number, column, value, cell_style(stripe, top, bottom, left, right)):
                 raise ValueError(f"{name} row {row_number + 1} exceeds Excel's cell limits.")
-            lines = max(
-                sum(max(1, len(wrap(line, width // 7 - 4))) for line in str(value).split("\n"))
-                for value, (_, width) in zip(values, COLUMNS)
-            )
-            sheet.set_row(row_number, min(405, lines * 15 + 5))
-            row_number += 1
+        lines = max(
+            sum(max(1, len(wrap(line, width // 7 - 4))) for line in str(value).split("\n"))
+            for value, (_, width) in zip(values, COLUMNS)
+        )
+        sheet.set_row(row_number, min(405, lines * 15 + 5))
 
 
 def save_directory(output, sheets):
