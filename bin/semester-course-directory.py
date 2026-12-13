@@ -1,7 +1,6 @@
-"""Task 1: Build the undergraduate course-section directory for a semester."""
+"""Task 1: Build the course-section directory for a semester."""
 
 import argparse
-from collections import Counter
 from itertools import groupby
 from pathlib import Path
 import re
@@ -20,15 +19,15 @@ from xlsx_rows import workbook_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 OFFERINGS_NAME = re.compile(r"course[\s_.-]*offern?ings.*\.xlsx$", re.I)
-MEETING_TYPES = {"online", "standard meeting pattern"}
+EXPERIENTIAL_TAB = "Experiential and Internship"
 FORMAT_TABS = {
-    "experiential": "Experiential and Internship",
-    "internship": "Experiential and Internship",
+    "experiential": EXPERIENTIAL_TAB,
+    "internship": EXPERIENTIAL_TAB,
+    "independent study": "Independent Study",
     "lab": "Labs",
     "laboratory": "Labs",
 }
-MAIN_TAB = "Undergraduate"
-TAB_NAMES = (MAIN_TAB, "Experiential and Internship", "Labs")
+TAB_NAMES = ("Undergraduate", EXPERIENTIAL_TAB, "Independent Study", "Labs", "Graduate")
 COLUMNS = (
     ("Owning Academic Unit", 31), ("Course", 14), ("Section", 10),
     ("Section Title", 43), ("Instructor", 25), ("Instructional Format", 18),
@@ -165,18 +164,16 @@ def section_order(record):
     return record.unit.casefold(), record.course, section, record.section
 
 
-def select_sections(records):
+def group_sections(records):
     sheets = {name: [] for name in TAB_NAMES}
-    exclusions = Counter()
     for section in sorted(records, key=section_order):
         if section.level == "graduate":
-            exclusions["graduate"] += 1
-        elif section.meeting_type.casefold() not in MEETING_TYPES:
-            exclusions[section.meeting_type] += 1
+            name = "Graduate"
         else:
-            name = FORMAT_TABS.get(section.format.casefold(), MAIN_TAB)
-            sheets[name].append(section)
-    return sheets, exclusions
+            default = EXPERIENTIAL_TAB if section.meeting_type.casefold() == "arranged" else "Undergraduate"
+            name = FORMAT_TABS.get(section.format.casefold(), default)
+        sheets[name].append(section)
+    return sheets
 
 
 def add_sheet(workbook, name, sections):
@@ -249,7 +246,7 @@ def main():
         output = args.output or ROOT / "reports" / f"course-directory-{period}.xlsx"
         if output.suffix.lower() != ".xlsx" or output.resolve() == source.resolve():
             raise ValueError("Output must be an XLSX path separate from the source workbook.")
-        sheets, exclusions = select_sections(records)
+        sheets = group_sections(records)
         save_directory(output, sheets)
     except (OSError, ValueError, IndexError, KeyError, ParseError, BadZipFile, XlsxWriterException) as error:
         parser.exit(1, f"Task 1: {error}\n")
@@ -259,8 +256,6 @@ def main():
     print(f"Saved and verified: {output}")
     for name, sections in sheets.items():
         print(f"  {name}: {len(sections):,} sections")
-    for reason, count in sorted(exclusions.items()):
-        print(f"  Set aside ({reason}): {count:,} sections")
 
 
 if __name__ == "__main__":

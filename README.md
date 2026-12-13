@@ -21,7 +21,7 @@ Task 1 uses XlsxWriter from the existing Python environment. The established doc
 .venv/bin/python bin/semester-course-directory.py intake-26Fall
 ```
 
-This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Offerings workbook. See the [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) for the required columns, filtering rules, and verification.
+This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Offerings workbook. See the [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) for the required columns, tab assignments, and verification. The revised Fall 2026 trial is `reports/course-directory-Fall26-all-sections.xlsx`.
 
 ## Previous workflow
 
