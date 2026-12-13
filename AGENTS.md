@@ -6,6 +6,8 @@ Build a local Node.js pipeline for faithful extraction and structured storage of
 
 The active phase is ingestion, extraction, and evidence organization. Present relevant passages verbatim with source locations, course metadata, and linked guidance status. Review extraction accuracy and completeness as part of this phase. Defer interpretation of template edits, team decisions, judgments about exemplars, and shared-language recommendations until the analysis phase.
 
+For the **Needs review** workbook queue, present one course at a time with each queued passage on its own line. Wait for **remove**, **skip**, or **save**. Keep decisions and queue order local and keyed to the source evidence. See HANDOFF.md for the current checkpoint.
+
 ## Intake and retention
 
 - Run the project from this repository. Use semester intake folders such as `intake-26F/`. The existing fall folder is `intake-26Fall/` and has a Desktop alias. Accept both spellings for that term.

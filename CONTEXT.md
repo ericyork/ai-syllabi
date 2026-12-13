@@ -50,6 +50,10 @@ Updated December 12, 2026. See [AGENTS.md](AGENTS.md) for agent instructions, [R
 2. Capture relevant AI-policy language across the whole syllabus and from linked guidance where accessible. Organize verbatim passages by syllabus using course metadata, source type, and source locators. Preserve context, link status, and unresolved extraction issues so the evidence can be checked.
 3. Continue structuring course metadata and saving the evidence in the local corpus. Keep the processing report focused on what was collected, where it came from, and what remains incomplete.
 
+## Needs review workflow
+
+The user wants to resolve the workbook's **Needs review** queue during evidence collection. Present one course and all of its queued verbatim passages, one passage per line, then wait for a decision. **Remove** takes the course's queued rows out of the workbook review tab. **Skip** moves the course to the end of the queue. **Save** moves the queued rows into their sorted positions on **Passages** with the current column mapping and course formatting. Apply the decision to every queued passage shown for the course and retain source evidence and stable passage IDs in the local working files. Persist the decision and queue order so they can survive regeneration and a new session. The review was paused before any decisions were recorded.
+
 ## Deferred analysis
 
 The team review of the 55 possible template edits belongs in the next phase. Save the verified matches and the evidence already assembled for that review. The Word worksheet was too wordy for team use. When team review resumes, design a concise view of the source wording, changes, and relevant context. Policy judgments and shared-language decisions are deferred alongside that review.
