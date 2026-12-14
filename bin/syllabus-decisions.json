@@ -13,5 +13,353 @@
       "STAT 3020X"
     ],
     "reason": "User confirmed Workday STAT 3020X-01 corresponds to the syllabus that designates STAT 3020."
+  },
+  "f168586e3d26efd0163196e5ec991022e34e9a5a67f8e54a82e8613a70331694": {
+    "primary_course": "IE 3610",
+    "courses_covered": [
+      "IE 3610",
+      "STAT 3610"
+    ],
+    "reason": "User confirmed the cross-listing. Both codes are absent from the Fall Workday coverage roster."
+  },
+  "742ce77fab3e6e0480c4dbc78618263a90c76ec91817d15cdec01cff96c11588": {
+    "primary_course": "MUSIC 1190F",
+    "courses_covered": [
+      "MUSIC 1190F",
+      "MUSIC 2190F",
+      "MUSIC 3190F",
+      "MUSIC 4190F"
+    ],
+    "sections": {
+      "MUSIC 1190F": [
+        "04"
+      ],
+      "MUSIC 2190F": [
+        "03"
+      ],
+      "MUSIC 3190F": [
+        "04"
+      ],
+      "MUSIC 4190F": [
+        "05"
+      ]
+    },
+    "reason": "User confirmed these four Michael Giles Workday sections for the saxophone syllabus."
+  },
+  "be2db5bf1b17c4c7e3d90e3a8efa0f00e69b4f392cce2678db2393edddaab579": {
+    "primary_course": "MUSIC 3010A",
+    "courses_covered": [
+      "MUSIC 3010A"
+    ],
+    "sections": {
+      "MUSIC 3010A": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed Workday MUSIC 3010A-01 for the Opera Studio syllabus that designates MUS 3010."
+  },
+  "eceaf3a86ddd68fdd53970962cfcfce1ae05cff3b0c219a2f98065a8cf9d014a": {
+    "primary_course": "MUSIC 3740",
+    "courses_covered": [
+      "MUSIC 3740"
+    ],
+    "sections": {
+      "MUSIC 3740": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed Workday MUSIC 3740-01 for the syllabus that designates MUS 3740B."
+  },
+  "8d047474008c66f9174b9f2fd58e17e24369a20591d33ba159e179f4489661f4": {
+    "primary_course": "MUSIC 2900B",
+    "courses_covered": [
+      "MUSIC 2900B"
+    ],
+    "sections": {
+      "MUSIC 2900B": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed Workday MUSIC 2900B-01 for the syllabus that designates MUS2900-B -01."
+  },
+  "6e8a3926c708b589e94bbbb56aaef4a6ab3dd024e1938c58dc111285b49132a9": {
+    "courses_covered": [
+      "MUSIC 1180C",
+      "MUSIC 3180C",
+      "MUSIC 1190C",
+      "MUSIC 2190C",
+      "MUSIC 3190C",
+      "MUSIC 1190K"
+    ],
+    "sections": {
+      "MUSIC 1180C": [
+        "01"
+      ],
+      "MUSIC 3180C": [
+        "01"
+      ],
+      "MUSIC 1190C": [
+        "01"
+      ],
+      "MUSIC 2190C": [
+        "01"
+      ],
+      "MUSIC 3190C": [
+        "01"
+      ],
+      "MUSIC 1190K": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed coverage for the six Workday matches. Keep the other five filename codes in the source evidence."
+  },
+  "007f01156dbb6e2c0b5485ce5d341efadc51471ae8604698e4f9fa4af7687d95": {
+    "primary_course": "MUSIC 1180E",
+    "courses_covered": [
+      "MUSIC 1180E",
+      "MUSIC 2190E"
+    ],
+    "sections": {
+      "MUSIC 1180E": [
+        "01"
+      ],
+      "MUSIC 2190E": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed both Workday carillon sections and retaining 3180E as source wording."
+  },
+  "da6ee0e509ae67c86c3c97c2eace1cd41343be1ecf8fc222754197271271d2d4": {
+    "courses_covered": [
+      "MUSIC 1190G",
+      "MUSIC 1180G",
+      "MUSIC 2190G",
+      "MUSIC 3190G",
+      "MUSIC 3180G",
+      "MUSIC 4190G"
+    ],
+    "sections": {
+      "MUSIC 1190G": [
+        "04"
+      ],
+      "MUSIC 1180G": [
+        "04"
+      ],
+      "MUSIC 2190G": [
+        "03"
+      ],
+      "MUSIC 3190G": [
+        "04"
+      ],
+      "MUSIC 3180G": [
+        "02"
+      ],
+      "MUSIC 4190G": [
+        "04"
+      ]
+    },
+    "reason": "User confirmed the six Carichner Workday sections. Preserve MUSIC 2180G as source wording."
+  },
+  "26b4824995a595b5015212c3669a9837784f82f283c2656e3288145bc4df12ac": {
+    "courses_covered": [
+      "MUSIC 1180G",
+      "MUSIC 3180G"
+    ],
+    "sections": {
+      "MUSIC 1180G": [
+        "01"
+      ],
+      "MUSIC 3180G": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed both Bishop Workday sections. Preserve MUSIC 2180G and MUSIC 4180G as source evidence."
+  },
+  "df95c92ce61c0a987123646085a8dae3065d62ac1e2f14d69664c857f137ca6c": {
+    "courses_covered": [
+      "MUSIC 1190G",
+      "MUSIC 4190G",
+      "MUSIC 1180G",
+      "MUSIC 2190G",
+      "MUSIC 3190G",
+      "MUSIC 3180G"
+    ],
+    "sections": {
+      "MUSIC 1190G": [
+        "03"
+      ],
+      "MUSIC 4190G": [
+        "03"
+      ],
+      "MUSIC 1180G": [
+        "02"
+      ],
+      "MUSIC 2190G": [
+        "02"
+      ],
+      "MUSIC 3190G": [
+        "03"
+      ],
+      "MUSIC 3180G": []
+    },
+    "reason": "User confirmed five Workday matches and an unknown section for MUSIC 3180G. Preserve MUSIC 2180G as source evidence."
+  },
+  "89511aa0b2c13fc119913cfa22710973020777bdebdaf9f33f823b0b63ea791c": {
+    "primary_course": "MUSIC 3530G",
+    "courses_covered": [
+      "MUSIC 3530G"
+    ],
+    "coverage_sections": {
+      "MUSIC 3530": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed MUSIC 3530-01 counts for Workday coverage and MUSIC 3530G remains the syllabus designation."
+  },
+  "cd1e6cbe796f6102772c505631e411b9194ea51d027ed895362cad488d895291": {
+    "primary_course": "MATH 3920",
+    "courses_covered": [
+      "MATH 3920"
+    ],
+    "coverage_sections": {
+      "MATH 3920X": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed MATH 3920X-01 for Workday coverage and retaining the syllabus designation."
+  },
+  "5f5cd51732d7abe3b9ee8c440002a73b355da56e4cb008eaba556a2a12d203ab": {
+    "courses_covered": [
+      "MATH 4220",
+      "MATH 5220"
+    ],
+    "coverage_sections": {
+      "MATH 4220X": [
+        "01"
+      ],
+      "MATH 5220X": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed both Workday sections for coverage and retention of the two syllabus designations."
+  },
+  "f50daaec01ba663f0a1a275f0b019a41b7b52712c60435af6c119f9488979ca7": {
+    "primary_course": "THTRE 3930M",
+    "courses_covered": [
+      "THTRE 3930M"
+    ],
+    "sections": {
+      "THTRE 3930M": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed Workday THTRE 3930M-01 for the syllabus that writes THTRE 3930 M."
+  },
+  "f0a26df71a942722d24f8e462094dab854a43effbc912c5c3a0dff75d553acd0": {
+    "primary_course": "SPAN 3700",
+    "courses_covered": [
+      "SPAN 3700"
+    ],
+    "coverage_sections": {
+      "SPAN 3700A": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed SPAN 3700A-01 for Workday coverage and preserving the SPAN 3700 designation."
+  },
+  "d7e5d4ce81e571fb07a224deed9b9ba62eebc377e6dbc6856f275ceac8d9c3f7": {
+    "primary_course": "BIOL 3650",
+    "courses_covered": [
+      "BIOL 3650",
+      "WFCE 3650"
+    ],
+    "reason": "User confirmed one dual-listed Vertebrate Biology syllabus outside Workday coverage."
+  },
+  "e7d1acbdd8726e964f1c541218b67a5bf55610cc9e56b582893e238d099ea236": {
+    "courses_covered": [
+      "ENT 3580",
+      "BIOL 3580"
+    ],
+    "reason": "User confirmed one Bee Biology syllabus for both codes as a separate entry outside Workday coverage."
+  },
+  "7bf9f6e938b2befdd2423b3a7a5847bd0a0ad5e66b6328a1444b8761e3750e63": {
+    "courses_covered": [
+      "GEOL 4775",
+      "GEOL 5775",
+      "ENSCI 4775",
+      "ENSCI 5775"
+    ],
+    "coverage_sections": {
+      "GEOL 4775X": [
+        "01"
+      ],
+      "GEOL 5775X": [
+        "01"
+      ],
+      "ENSCI 4775X": [
+        "01"
+      ],
+      "ENSCI 5775X": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed all four X-suffixed Workday sections for Swanner\u2019s dual-listed and cross-listed syllabus, retaining the source designators."
+  },
+  "3d70c98276c3c848162dc185a9f0325450aad74e09f61436ee53814289e34bc8": {
+    "primary_course": "GEOL 4150",
+    "courses_covered": [
+      "GEOL 4150",
+      "GEOL 5150",
+      "ENSCI 4150",
+      "ENSCI 5150",
+      "CLSCI 4150",
+      "CLSCI 5150"
+    ],
+    "sections": {
+      "GEOL 4150": [
+        "01"
+      ],
+      "GEOL 5150": [
+        "01"
+      ],
+      "ENSCI 4150": [
+        "01"
+      ],
+      "ENSCI 5150": [
+        "01"
+      ],
+      "CLSCI 4150": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed the five Workday Paleoclimatology sections and CLSCI 5150 for the separate out-of-Workday listing."
+  },
+  "1c24250861aecc804a4ff3f8e54c83265aecdc76331fbcc8bb78259c5e22369f": {
+    "courses_covered": [
+      "MUSIC 1180I",
+      "MUSIC 1190I",
+      "MUSIC 2190I",
+      "MUSIC 3190I",
+      "MUSIC 4190I",
+      "MUSIC 3180I"
+    ],
+    "sections": {
+      "MUSIC 1180I": [
+        "01"
+      ],
+      "MUSIC 1190I": [
+        "01"
+      ],
+      "MUSIC 2190I": [
+        "01"
+      ],
+      "MUSIC 3190I": [
+        "01"
+      ],
+      "MUSIC 4190I": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed the five Sharp Workday sections and MUSIC 3180I for the separate out-of-Workday listing."
   }
 }

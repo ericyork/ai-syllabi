@@ -294,8 +294,13 @@ class CourseDirectory:
                             declared.extend(re.findall(r"\d+", following[0]))
             course_sections = distinct([*syllabus_sections, *filename_sections])
             section_clues.extend(course_sections)
+            if decision and course in decision.get("sections", {}):
+                course_sections = decision["sections"][course]
             if not candidates:
                 unmatched_courses.append(course)
+                continue
+            if decision and decision.get("sections", {}).get(course) == []:
+                unconfirmed.append(course)
                 continue
             if all_sections:
                 confirmed.extend(candidates)
@@ -363,6 +368,15 @@ class CourseDirectory:
         if unconfirmed:
             issues.append("section_unresolved")
 
+        coverage = confirmed.copy()
+        for course, sections in (decision or {}).get("coverage_sections", {}).items():
+            for section in sections:
+                matches = [row for row in self.rows.get(course, []) if row["Section"] == section]
+                if len(matches) != 1:
+                    issues.append("confirmed_coverage_row_not_in_offerings")
+                elif matches[0] not in coverage:
+                    coverage.extend(matches)
+
         metadata = dict.fromkeys(HEADERS)
         metadata["Semester"] = semester
         metadata["Course"] = one_or_many(courses)
@@ -393,7 +407,7 @@ class CourseDirectory:
                           "syllabus_instructor": distinct(instructor_lines), "syllabus_title": distinct(title_lines),
                           "semester_clues": term_clues, "semester_source": "intake",
                           "course_resolution": resolution, "all_sections_evidence": all_sections,
-                          "directory_matches": confirmed, "unmatched_courses": unmatched_courses if not decision else [],
+                          "directory_matches": coverage, "unmatched_courses": unmatched_courses if not decision else [],
                           **({"user_decision": decision, "confirmed_outside_offerings": unmatched_courses} if decision else {}),
                           "unmatched_sections": unmatched_sections, "sections_unconfirmed_for": distinct(unconfirmed),
                           "section_instructor_conflicts": instructor_conflicts, "section_resolutions": section_resolutions,
