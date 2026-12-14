@@ -1,7 +1,17 @@
 {
   "ec3ea6c07e48df8c8d09c9ae693af115d684564f52aceeb49a76696611729be5": {
     "primary_course": "STAT 4279",
-    "courses_covered": ["STAT 4279", "STAT 5279"],
+    "courses_covered": [
+      "STAT 4279",
+      "STAT 5279"
+    ],
     "reason": "User confirmed the syllabus applies to both courses in this dual listing."
+  },
+  "8a4c931206e20060a5e5428c88958221bdabfb1ace2af48b143083b8b49795bd": {
+    "primary_course": "STAT 3020X",
+    "courses_covered": [
+      "STAT 3020X"
+    ],
+    "reason": "User confirmed Workday STAT 3020X-01 corresponds to the syllabus that designates STAT 3020."
   }
 }
