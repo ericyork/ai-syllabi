@@ -1,7 +1,7 @@
 """Task 2: Build mirrored canonical Markdown and JSON copies of semester syllabi."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -407,6 +407,59 @@ def save_pair(output, paths, doc, previous):
             for kind, leaf in paths.items()}
 
 
+def choose_sources(candidates, intake, prior, directory):
+    fingerprints = {path: digest(path) for path in candidates}
+    groups = defaultdict(list)
+    for path, fingerprint in fingerprints.items():
+        groups[fingerprint].append(path)
+    selected = set()
+    for fingerprint, copies in groups.items():
+        if len(copies) == 1:
+            selected.add(copies[0])
+            continue
+        known = [path for path in copies if prior.get(path.relative_to(intake).as_posix(), {})
+                 .get("source", {}).get("sha256") == fingerprint]
+
+        def preference(path):
+            source = path.relative_to(intake)
+            old = prior.get(source.as_posix(), {})
+            courses = old.get("metadata", {}).get("Course") or directory.codes(path.stem)
+            if isinstance(courses, str):
+                courses = [courses]
+            subjects = {course.rsplit(" ", 1)[0] for course in courses}
+            subjects.update(row["Owning Unit"] for course in courses for row in directory.rows.get(course, [])
+                            if row["Owning Unit"])
+            parent = source.parent.as_posix()
+            matching_folder = any(re.search(rf"(?<![A-Za-z0-9]){re.escape(subject)}(?![A-Za-z0-9])", parent, re.I)
+                                  for subject in subjects)
+            regents = old.get("syllabus_type") == "board_of_regents" or bool(REGENTS_LABEL.search(source.as_posix()))
+            return (not regents, not (len(known) == 1 and path in known), not matching_folder,
+                    FORMATS[path.suffix.lower()], spelling(source), source.as_posix())
+
+        selected.add(min(copies, key=preference))
+    return [path for path in candidates if path in selected], fingerprints
+
+
+def retire_duplicate_pair(output, item, keeper):
+    retained = {loc["path"] for loc in keeper["outputs"].values()}
+    removable = []
+    for kind, location in item["outputs"].items():
+        relative = Path(location["path"])
+        if relative.is_absolute() or not relative.parts or relative.parts[0] != kind or ".." in relative.parts:
+            raise ValueError(f"Unexpected duplicate artifact path: {relative}")
+        if location["path"] in retained:
+            continue
+        path = output / relative
+        if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent.is_relative_to(output)):
+            raise ValueError(f"Duplicate artifact path includes a symbolic link: {relative}")
+        if path.exists():
+            if not path.is_file() or digest(path) != location["sha256"]:
+                raise ValueError(f"Duplicate artifact has local changes: {relative}")
+            removable.append(path)
+    for path in removable:
+        path.unlink()
+
+
 def select_directory(semester, explicit):
     if explicit:
         return explicit.resolve()
@@ -489,10 +542,13 @@ def run(args):
             move_excluded(intake, entries, ROOT / "work" / "archive" / f"excluded-{code}")
         previous = json.loads(report.read_bytes()) if report.is_file() else {}
         prior = {item["source"]["path"]: item for item in previous.get("documents", [])}
-        candidates = sorted((intake / item["path"] for item in entries if item["status"] == "syllabus"),
-                            key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
-        if not candidates:
+        source_files = sorted((intake / item["path"] for item in entries if item["status"] == "syllabus"),
+                              key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
+        if not source_files:
             raise ValueError("No supported syllabi found in the semester intake.")
+        candidates, fingerprints = choose_sources(source_files, intake, prior, course_directory)
+        duplicates = {path.relative_to(intake).as_posix() for path in fingerprints.keys() - set(candidates)}
+        entries = [entry for entry in entries if entry["path"] not in duplicates]
         stem_counts = Counter(spelling(path.relative_to(intake).with_suffix("")) for path in candidates)
         documents = []
         assigned = set()
@@ -503,9 +559,11 @@ def run(args):
                 rel = path.relative_to(intake).as_posix()
                 old = prior.get(rel, {})
                 try:
+                    if digest(path) != fingerprints[path]:
+                        raise OSError("Source changed after duplicate detection.")
                     verify_saved = args.metadata_only or (not args.refresh and previous.get("recipe") == recipe)
                     verified = (verify_saved and set(old.get("outputs", {})) == {"json", "markdown"}
-                                and digest(path) == old["source"].get("sha256")
+                                and fingerprints[path] == old["source"].get("sha256")
                                 and all((output / artifact["path"]).is_file() and
                                         digest(output / artifact["path"]) == artifact["sha256"]
                                         for artifact in old["outputs"].values()))
@@ -548,9 +606,23 @@ def run(args):
                                           "reason": str(error), "outputs": item.get("outputs", {})})
 
         discovered = {doc["source"]["path"] for doc in documents}
+        keepers = {doc["source"]["sha256"]: doc for doc in documents if doc["status"] != "unresolved"}
+        pending = {item["source"]["path"]: item for item in previous.get("pending_duplicate_cleanup", [])}
         for rel, item in prior.items():
-            if rel not in discovered:
+            if rel in duplicates or (rel not in discovered and item["source"].get("sha256") in keepers):
+                pending[rel] = item
+            elif rel not in discovered:
                 documents.append(item | {"status": "unresolved", "reason": "Source is absent; prior outputs retained."})
+        cleanup = []
+        for item in pending.values():
+            keeper = keepers.get(item["source"].get("sha256"))
+            if not keeper:
+                cleanup.append(item | {"cleanup_reason": "No verified canonical pair for this digest."})
+                continue
+            try:
+                retire_duplicate_pair(output, item, keeper)
+            except (OSError, ValueError) as error:
+                cleanup.append(item | {"cleanup_reason": str(error)})
         archived_entries = {entry["path"]: entry for entry in previous.get("inventory", [])
                             if entry["status"] == "archived_excluded"}
         archived_entries.update({entry["path"]: entry for entry in entries})
@@ -559,6 +631,7 @@ def run(args):
         statistical_documents = [doc for doc in documents if doc["status"] != "unresolved"
                                  and doc["include_in_statistics"]]
         summary = {"documents": dict(Counter(doc["status"] for doc in documents)),
+                   "duplicate_intake_copies_omitted": len(duplicates),
                    "academic_levels": dict(Counter(doc["academic_level"] for doc in statistical_documents)),
                    "inventory": dict(Counter(entry["status"] for entry in archived_entries.values())),
                    "metadata_review": sum(bool(doc["metadata_issues"]) for doc in statistical_documents),
@@ -569,11 +642,12 @@ def run(args):
                     "course_offerings": str(offerings), "course_offerings_sha256": digest(offerings),
                     "roster_concordance": course_directory.concordance,
                     "recipe": recipe, "directories": directories, "inventory": list(archived_entries.values()),
-                    "archives": list(all_archives.values()), "summary": summary, "documents": documents}
+                    "archives": list(all_archives.values()), "summary": summary, "documents": documents,
+                    "pending_duplicate_cleanup": cleanup}
         save(report, json_bytes(manifest))
         print(json.dumps(summary, indent=2))
         print(f"Report: {report}")
-        return int(bool(summary["documents"].get("unresolved") or summary["inventory"].get("unresolved")
+        return int(bool(cleanup or summary["documents"].get("unresolved") or summary["inventory"].get("unresolved")
                         or any(item["status"] == "unresolved" for item in all_archives.values())))
 
 
