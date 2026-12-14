@@ -18,7 +18,7 @@ from zipfile import ZipFile
 
 from course_offerings import OFFERINGS_NAME, UNIT_KEY, find_offerings
 from syllabus_formats import MAX_MEMBER_BYTES, extract
-from syllabus_metadata import CourseDirectory
+from syllabus_metadata import CourseDirectory, opening_lines
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +30,10 @@ EXCLUDED = {".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".csv", ".tsv", ".numbers
 TERM_NAMES = {"f": "Fall", "fall": "Fall", "s": "Spring", "spring": "Spring",
               "su": "Summer", "summer": "Summer", "w": "Winter", "winter": "Winter"}
 TERM_PREFIXES = {"Fall": "F", "Spring": "S", "Summer": "Su", "Winter": "W"}
+REGENTS_LABEL = re.compile(r"(?<![A-Za-z0-9])(?:board[\s_.-]*of[\s_.-]*regents(?![A-Za-z0-9])|"
+                           r"bor(?=$|[^A-Za-z]|syll))", re.I)
+REGENTS_TITLE = re.compile(r"\b(?:syllabus|template)\b", re.I)
+PUBLIC_TITLE = re.compile(r"^\s*(?:public|short(?:[ -]form)?)\s+syllabus\b", re.I)
 
 
 def semester_code(intake, explicit):
@@ -246,7 +250,8 @@ def markdown_tables(tables):
 
 def markdown(doc):
     front = {**doc["metadata"], "Source File": doc["source"]["path"], "SHA-256": doc["source"]["sha256"],
-             "Academic Level": doc["academic_level"]}
+             "Academic Level": doc["academic_level"], "Syllabus Type": doc["syllabus_type"],
+             "Include in Statistics": doc["include_in_statistics"]}
     yaml = [f"{json.dumps(key, ensure_ascii=False)}: {json.dumps(value, ensure_ascii=False)}"
             for key, value in front.items()]
     chunks = ["---\n" + "\n".join(yaml) + "\n---"]
@@ -300,6 +305,45 @@ def markdown(doc):
     return ("\n\n".join(chunks) + "\n").encode()
 
 
+def is_board_of_regents(source, blocks):
+    if REGENTS_LABEL.search(source.stem):
+        return True
+    opening = [line for line, _ in opening_lines(blocks)[:15]]
+    for line in opening:
+        label = REGENTS_LABEL.search(line)
+        if not label:
+            continue
+        prefix = line[:label.start()].strip(" \t-–—:([")
+        if not prefix and (REGENTS_TITLE.search(line) or REGENTS_LABEL.fullmatch(line)):
+            return True
+        if re.fullmatch(r"(?:(?:public|course|short(?:[ -]form)?)\s+)?syllabus", prefix, re.I):
+            return True
+    # Folder membership is weaker evidence. The short public edition is often
+    # titled just "Public Syllabus" and only the intake folder names the template.
+    return any(REGENTS_LABEL.search(part) for part in source.parts[:-1]) and (
+        any(PUBLIC_TITLE.match(line) for line in opening) or
+        sum(len(block["text"].split()) for block in blocks) <= 750
+    )
+
+
+def apply_document_policy(doc, source, blocks):
+    bor = is_board_of_regents(source, blocks)
+    doc["syllabus_type"] = "board_of_regents" if bor else "standard"
+    doc["include_in_statistics"] = not bor
+    extraction_flags = doc.pop("extraction_flags", doc["review_flags"])
+    if bor:
+        evidence = doc["metadata_evidence"]
+        for key in ("directory_candidates", "unmatched_courses", "unmatched_sections",
+                    "sections_unconfirmed_for", "section_instructor_conflicts"):
+            evidence.pop(key, None)
+        evidence["issues"] = []
+        doc["extraction_flags"] = extraction_flags
+        doc["review_flags"] = []
+    else:
+        doc["review_flags"] = extraction_flags
+    return doc
+
+
 def extract_file(path, intake, directory, origin):
     source = path.relative_to(intake)
     before = digest(path)
@@ -311,10 +355,11 @@ def extract_file(path, intake, directory, origin):
     if not any(body_text(block).strip() for block in blocks):
         raise ValueError("No readable text was recovered.")
     metadata, evidence, level = directory.identify(source, blocks)
-    return {"schema_version": 1, "source": {"path": source.as_posix(), "filename": path.name,
+    doc = {"schema_version": 1, "source": {"path": source.as_posix(), "filename": path.name,
              "format": path.suffix.lower(), "sha256": before, "box_reference": None, **origin},
             "metadata": metadata, "metadata_evidence": evidence, "academic_level": level,
             "review_flags": flags, "sections": document_sections(blocks), "tables": tables}
+    return apply_document_policy(doc, source, blocks)
 
 
 def reuse_metadata(output, old, source, directory):
@@ -323,7 +368,8 @@ def reuse_metadata(output, old, source, directory):
         raise ValueError("Saved source identity differs from the manifest.")
     blocks = [block for section in doc["sections"] for block in section["blocks"]]
     metadata, evidence, level = directory.identify(source, blocks)
-    return doc | {"metadata": metadata, "metadata_evidence": evidence, "academic_level": level}
+    doc.update({"metadata": metadata, "metadata_evidence": evidence, "academic_level": level})
+    return apply_document_policy(doc, source, blocks)
 
 
 def paired_paths(source, graduate, duplicate):
@@ -493,6 +539,8 @@ def run(args):
                         assigned.update(spelling(path) for path in paths.values())
                         documents.append({"source": doc["source"], "status": "saved", "outputs": outputs,
                                           "academic_level": doc["academic_level"], "metadata": doc["metadata"],
+                                          "syllabus_type": doc["syllabus_type"],
+                                          "include_in_statistics": doc["include_in_statistics"],
                                           "metadata_issues": doc["metadata_evidence"]["issues"],
                                           "review_flags": doc["review_flags"]})
                     except Exception as error:
@@ -508,13 +556,14 @@ def run(args):
         archived_entries.update({entry["path"]: entry for entry in entries})
         all_archives = {item["path"]: item for item in previous.get("archives", [])}
         all_archives.update({item["path"]: item for item in archives})
+        statistical_documents = [doc for doc in documents if doc["status"] != "unresolved"
+                                 and doc["include_in_statistics"]]
         summary = {"documents": dict(Counter(doc["status"] for doc in documents)),
-                   "academic_levels": dict(Counter(doc["academic_level"] for doc in documents
-                                         if doc["status"] != "unresolved")),
+                   "academic_levels": dict(Counter(doc["academic_level"] for doc in statistical_documents)),
                    "inventory": dict(Counter(entry["status"] for entry in archived_entries.values())),
-                   "metadata_review": sum(bool(doc.get("metadata_issues")) for doc in documents),
-                   "metadata_issues": dict(Counter(issue for doc in documents for issue in doc.get("metadata_issues", []))),
-                   "flags": dict(Counter(flag for doc in documents for flag in doc.get("review_flags", [])))}
+                   "metadata_review": sum(bool(doc["metadata_issues"]) for doc in statistical_documents),
+                   "metadata_issues": dict(Counter(issue for doc in statistical_documents for issue in doc["metadata_issues"])),
+                   "flags": dict(Counter(flag for doc in statistical_documents for flag in doc["review_flags"]))}
         manifest = {"schema_version": 1, "timestamp": datetime.now(timezone.utc).isoformat(), "semester": code,
                     "intake": str(intake), "course_directory": str(workbook), "output": str(output),
                     "course_offerings": str(offerings), "course_offerings_sha256": digest(offerings),

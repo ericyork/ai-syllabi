@@ -26,6 +26,7 @@ For the **Needs review** workbook queue, present one course at a time with each 
 - Record links to external guidance and how the syllabus refers to them. Capture retrieved policy text and retrieval details when accessible. Track unavailable guidance separately from cases with no policy detected.
 - Collect course title, number, section, department, program, semester, year, modality, assessment types, and course outcomes. Preserve source wording alongside normalized fields.
 - Keep period-appropriate policy templates and their provenance available for later comparisons.
+- Extract Board of Regents syllabus versions for source fidelity. Omit them from issue review, syllabus coverage, and other syllabus statistics.
 
 ## Later analysis
 
