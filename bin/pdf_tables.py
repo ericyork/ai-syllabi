@@ -78,10 +78,17 @@ def pdf_tables(path):
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
             current = []
-            for number, table in enumerate(page.find_tables(), 1):
-                record = table_record(table, page.page_number, number)
-                if record is not None:
-                    current.append(record)
+            # The line-based detector needs two borders in each orientation for a cell.
+            # Merging can remove borders but cannot create extra borders.
+            try:
+                borders = Counter(edge["orientation"] for edge in page.edges)
+                if borders["h"] >= 2 and borders["v"] >= 2:
+                    for number, table in enumerate(page.find_tables(), 1):
+                        record = table_record(table, page.page_number, number)
+                        if record is not None:
+                            current.append(record)
+            finally:
+                page.close()
             if previous and current:
                 connect_schedule(previous[-1], current[0], previous_height, page.height)
             results.extend(current)

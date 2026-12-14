@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 
-from course_offerings import TERM_PREFIXES, load_offerings, owning_unit_codes
+from course_offerings import TERM_PREFIXES, load_offerings, offerings_snapshot, owning_unit_codes
 from reconcile_workbook import build_workbook
 from syllabus_metadata import CourseDirectory, normalize_section
 from xlsx_rows import workbook_rows
@@ -18,9 +18,10 @@ from xlsx_rows import workbook_rows
 RULESET_VERSION = 1
 
 
-def reconcile(manifest, root, accepted_unknowns=None):
+def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
     offerings = Path(manifest["course_offerings"])
-    if sha256(offerings.read_bytes()).hexdigest() != manifest["course_offerings_sha256"]:
+    fingerprint, snapshot = roster if roster is not None else offerings_snapshot(offerings)
+    if fingerprint != manifest["course_offerings_sha256"]:
         raise ValueError("Workday Course Offerings changed. Refresh Task 2 metadata first.")
     if manifest["pending_duplicate_cleanup"]:
         raise ValueError("Task 2 has duplicate copies awaiting review.")
@@ -31,7 +32,14 @@ def reconcile(manifest, root, accepted_unknowns=None):
     term = manifest["semester"]
     seasons = {prefix: season for season, prefix in TERM_PREFIXES.items()}
     semester = seasons[term[:-2]] + term[-2:]
-    eligible = []
+    directory = CourseDirectory(Path(manifest["course_directory"]), semester, offerings, snapshot=snapshot)
+    source_only = directory.concordance["only_in_offerings"]
+    directory_only = directory.concordance["only_in_directory"]
+    normalized = {(course, normalize_section(section)) for course, section in source_only}
+    if (len(normalized) != len(source_only) or len(normalized) != len(directory_only)
+            or normalized != {(course, normalize_section(section)) for course, section in directory_only}):
+        raise ValueError("The processed offerings workbook and Workday disagree on section IDs.")
+
     for entry in manifest["documents"]:
         if entry["status"] not in {"saved", "already_present"}:
             raise ValueError(f"Task 2 has an unresolved document: {entry['source']['path']}")
@@ -53,19 +61,9 @@ def reconcile(manifest, root, accepted_unknowns=None):
         seen.add(doc["source"]["sha256"])
         if doc["metadata"]["Semester"] != semester or not doc["include_in_statistics"]:
             raise ValueError(f"Inconsistent reporting metadata: {artifact['path']}")
-        eligible.append((doc, artifact["path"], markdown["path"]))
-
-    directory = CourseDirectory(Path(manifest["course_directory"]), semester, offerings)
-    source_only = directory.concordance["only_in_offerings"]
-    directory_only = directory.concordance["only_in_directory"]
-    normalized = {(course, normalize_section(section)) for course, section in source_only}
-    if (len(normalized) != len(source_only) or len(normalized) != len(directory_only)
-            or normalized != {(course, normalize_section(section)) for course, section in directory_only}):
-        raise ValueError("The processed offerings workbook and Workday disagree on section IDs.")
-    for doc, artifact, markdown_path in eligible:
         evidence = doc["metadata_evidence"]
         source = {"path": doc["source"]["path"], "sha256": doc["source"]["sha256"],
-                  "json": artifact, "markdown": markdown_path}
+                  "json": artifact["path"], "markdown": markdown["path"]}
         for row in evidence["directory_matches"]:
             if row not in directory.rows.get(row["Course"], []):
                 raise ValueError(f"Confirmed row differs from Workday: {row['Course']}-{row['Section']}")
@@ -84,11 +82,12 @@ def reconcile(manifest, root, accepted_unknowns=None):
                 issues.append("section_unresolved")
         issues = list(dict.fromkeys([*issues, *doc["review_flags"]]))
         if issues:
-            review.append(source | {"issues": issues})
+            courses = doc["metadata"]["Course"]
+            review.append(source | {"issues": issues, "courses": [courses] if isinstance(courses, str) else courses or []})
 
     return {"phase": "Task 3 Reconcile", "ruleset_version": RULESET_VERSION, "semester": semester,
             "workday_source": str(offerings), "workday_sha256": manifest["course_offerings_sha256"],
-            "eligible_syllabi": len(eligible),
+            "eligible_syllabi": len(seen),
             "confirmed_workday_sections": [
                 {"course": course, "section": section, "syllabi": matched[course, section]}
                 for course, section in sorted(matched)],
@@ -115,8 +114,9 @@ def save_output(output, content, preserve=False):
         staged.unlink(missing_ok=True)
 
 
-def markdown_report(result, manifest, workbook, destination):
-    _, offered, _ = load_offerings(Path(result["workday_source"]))
+def markdown_report(result, manifest, workbook, destination, *, offered=None):
+    if offered is None:
+        _, offered, _ = load_offerings(Path(result["workday_source"]))
     units, _ = owning_unit_codes(offered)
     covered = {item["course"] for item in result["confirmed_workday_sections"]}
     by_unit = defaultdict(lambda: (set(), set()))
@@ -189,6 +189,15 @@ def markdown_report(result, manifest, workbook, destination):
                   f"- Task 2 consolidated {manifest['summary']['duplicate_intake_copies_omitted']:,} byte-identical intake copies. Board of Regents versions are excluded from coverage and syllabus statistics."])
     if pending:
         lines.insert(-2, f"- **{pending:,}** syllabi have new section unknowns pending review.")
+    if result["needs_review"]:
+        groups = defaultdict(list)
+        for item in result["needs_review"]:
+            key = tuple(sorted(item.get("courses", []))), tuple(sorted(item["issues"]))
+            groups[key].append(item["path"])
+        lines.extend(["", "## Open review", ""])
+        for (courses, issues), paths in groups.items():
+            heading = " · ".join(filter(None, (", ".join(courses), ", ".join(issues))))
+            lines.extend([f"### {heading}", "", *(f"- {path}" for path in paths), ""])
     return "\n".join(lines) + "\n"
 
 
@@ -211,7 +220,9 @@ def main():
         prior = json.loads(baseline.read_bytes()) if baseline.is_file() or args.previous_reconciliation else {}
         accepted_unknowns = {(item["sha256"], tuple(sorted(item["courses"]))) for item in prior.get("section_unknown", [])
                              if item.get("accepted", True)}
-    result = reconcile(manifest, root, accepted_unknowns)
+    roster = offerings_snapshot(Path(manifest["course_offerings"]))
+    _, offered, _ = roster[1]
+    result = reconcile(manifest, root, accepted_unknowns, roster=roster)
     output = args.output or args.manifest.with_name(f"reconciliation-{manifest['semester']}{suffix}.json")
     if output.resolve() == args.manifest.resolve():
         parser.error("Choose an output path separate from the input manifest.")
@@ -221,21 +232,21 @@ def main():
     if args.report_only:
         header, *rows = next(workbook_rows(workbook.read_bytes()))
         status = {(row["C"], normalize_section(row["D"])): row["M"] for row in rows if row.get("C")}
-        _, offered, _ = load_offerings(Path(result["workday_source"]))
         if (header.get("M") != "Copied?" or {key for key, value in status.items() if value == "Yes"} != sections
                 or len(status) != len(offered) or len(status) != sum(bool(row.get("C")) for row in rows)
                 or status.keys() != {(row.course, normalize_section(row.section)) for row in offered}
                 or any(value not in {"Yes", "No"} for value in status.values())):
             parser.error("The reconcile workbook differs from the current confirmed matches. Run full reconciliation first.")
         result["copy_status"] = {"yes": len(sections), "no": len(status) - len(sections), "workbook": str(workbook)}
-        save_output(markdown, markdown_report(result, manifest, workbook, markdown).encode(), preserve=bool(suffix))
+        save_output(markdown, markdown_report(result, manifest, workbook, markdown, offered=offered).encode(),
+                    preserve=bool(suffix))
         print(markdown)
         return
     if workbook.with_name("~$" + workbook.name).exists():
         parser.error(f"Close the output workbook in Excel before replacing it: {workbook}")
     workbook_data, count = build_workbook(Path(manifest["course_directory"]), sections)
     result["copy_status"] = {"yes": len(sections), "no": count - len(sections), "workbook": str(workbook)}
-    prose = markdown_report(result, manifest, workbook, markdown)
+    prose = markdown_report(result, manifest, workbook, markdown, offered=offered)
     save_output(workbook, workbook_data, preserve=bool(suffix))
     save_output(output, (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode(), preserve=bool(suffix))
     save_output(markdown, prose.encode(), preserve=bool(suffix))

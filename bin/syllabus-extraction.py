@@ -1,6 +1,7 @@
 """Task 2 Duplicate: Build mirrored canonical Markdown and JSON copies of semester syllabi."""
 
 import argparse
+import inspect
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -14,10 +15,12 @@ import stat
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from time import perf_counter
 import unicodedata
 from zipfile import ZipFile
 
-from course_offerings import OFFERINGS_NAME, TERM_PREFIXES, UNIT_KEY, course_directory_path, find_offerings
+from corpus_store import read_snapshot, save_snapshot
+from course_offerings import OFFERINGS_NAME, TERM_PREFIXES, UNIT_KEY, course_directory_path, find_offerings, offerings_snapshot
 from syllabus_formats import MAX_MEMBER_BYTES, extract, legacy_visible_text_coverage
 from syllabus_metadata import CourseDirectory, opening_lines
 
@@ -55,6 +58,21 @@ def semester_code(intake, explicit):
 def digest(path):
     with path.open("rb") as stream:
         return file_digest(stream, "sha256").hexdigest()
+
+
+def file_stamp(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError(f"Expected a regular source file: {path}")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def fingerprint_source(path):
+    before = file_stamp(path)
+    fingerprint = digest(path)
+    if file_stamp(path) != before:
+        raise OSError(f"Source changed during fingerprinting: {path}")
+    return fingerprint, before
 
 
 def json_bytes(value):
@@ -157,30 +175,38 @@ def expand_archives(intake, work, journal, clean):
                 results.append({"path": relative, "status": "unresolved", "reason": "Unsafe ZIP destination"})
                 continue
             try:
-                before = digest(archive)
-                with TemporaryDirectory(dir=work, prefix="zip-") as temporary:
-                    staged = Path(temporary) / "members"
-                    staged.mkdir()
-                    hashes = stage_zip(archive, staged)
-                    if destination.exists():
-                        previous = log.get(relative)
-                        if not previous or previous["sha256"] != before or not all(
-                            (destination / member).is_file() and not (destination / member).is_symlink()
-                            and digest(destination / member) == value for member, value in hashes.items()
-                        ) or not hashes:
-                            raise FileExistsError(f"Archive destination already exists: {destination}")
-                    else:
+                before, stamp = fingerprint_source(archive)
+                reused = destination.exists()
+                if reused:
+                    previous = log.get(relative, {})
+                    hashes = previous.get("members")
+                    if (not isinstance(hashes, dict) or previous.get("sha256") != before
+                            or previous.get("directory") != destination.relative_to(intake).as_posix()):
+                        raise FileExistsError(f"Archive destination already exists: {destination}")
+                else:
+                    with TemporaryDirectory(dir=work, prefix="zip-") as temporary:
+                        staged = Path(temporary) / "members"
+                        staged.mkdir()
+                        hashes = stage_zip(archive, staged)
+                        if file_stamp(archive) != stamp:
+                            raise OSError("Archive changed during unpacking.")
+                        log[relative] = {"sha256": before, "directory": destination.relative_to(intake).as_posix(),
+                                         "members": hashes}
+                        save(journal, json_bytes(log))
                         staged.rename(destination)
-                    if digest(archive) != before or not all(
-                        digest(destination / member) == value for member, value in hashes.items()
-                    ):
-                        raise OSError("Archive or unpacked contents changed during verification.")
-                    log[relative] = {"sha256": before, "directory": destination.relative_to(intake).as_posix(),
-                                     "members": hashes}
-                    save(journal, json_bytes(log))
-                    if clean:
-                        archive.unlink()
-                results.append({"path": relative, "status": "unpacked", "removed_zip": clean,
+                for member, value in hashes.items():
+                    name = PurePosixPath(member)
+                    target = destination / name
+                    if (not name.parts or name.is_absolute() or ".." in name.parts
+                            or any(parent.is_symlink() for parent in [target, *target.parents]
+                                   if parent.is_relative_to(destination))
+                            or not target.is_file() or digest(target) != value):
+                        raise OSError(f"Archive member differs from the verified source: {member}")
+                if file_stamp(archive) != stamp or (clean and digest(archive) != before):
+                    raise OSError("Archive changed during verification.")
+                if clean:
+                    archive.unlink()
+                results.append({"path": relative, "status": "already_present" if reused else "unpacked", "removed_zip": clean,
                                 "directory": log[relative]["directory"], "files": len(hashes)})
             except Exception as error:
                 results.append({"path": relative, "status": "unresolved", "reason": str(error)})
@@ -348,17 +374,19 @@ def apply_document_policy(doc, source, blocks, original, decision=None):
         accepted.update(extraction_review)
     else:
         doc.pop("extraction_review", None)
-    if original.suffix.lower() == ".doc" and "verify_word_conversion" in extraction_flags and shutil.which("textutil"):
-        try:
-            coverage = legacy_visible_text_coverage(original, blocks)
-        except (OSError, UnicodeError, subprocess.SubprocessError):
-            coverage = None
-        if coverage is not None:
-            doc["legacy_word_verification"] = {"method": "textutil visible-token comparison excluding hyperlink instructions",
-                                               "source_token_coverage": round(coverage, 4),
-                                               "status": "verified" if coverage >= 0.95 else "needs_review"}
-            if coverage >= 0.95:
-                accepted.update({"legacy_text_comparison_needs_review", "legacy_text_comparison_unavailable"})
+    if original.suffix.lower() == ".doc" and "verify_word_conversion" in extraction_flags:
+        if "legacy_word_verification" not in doc and shutil.which("textutil"):
+            try:
+                coverage = legacy_visible_text_coverage(original, blocks)
+            except (OSError, UnicodeError, subprocess.SubprocessError):
+                coverage = None
+            if coverage is not None:
+                doc["legacy_word_verification"] = {
+                    "method": "textutil visible-token comparison excluding hyperlink instructions",
+                    "source_token_coverage": round(coverage, 4),
+                    "status": "verified" if coverage >= 0.95 else "needs_review"}
+        if doc.get("legacy_word_verification", {}).get("status") == "verified":
+            accepted.update({"legacy_text_comparison_needs_review", "legacy_text_comparison_unavailable"})
     if bor:
         evidence = doc["metadata_evidence"]
         for key in ("directory_candidates", "unmatched_courses", "unmatched_sections",
@@ -372,32 +400,65 @@ def apply_document_policy(doc, source, blocks, original, decision=None):
     return doc
 
 
-def extract_file(path, intake, directory, origin, decision=None):
-    source = path.relative_to(intake)
-    before = digest(path)
-    if origin and origin.get("archive_member_sha256") != before:
-        origin = {}
-    blocks, flags, tables = extract(path)
-    if digest(path) != before:
-        raise OSError("Source changed during extraction.")
-    if not any(body_text(block).strip() for block in blocks):
-        raise ValueError("No readable text was recovered.")
-    metadata, evidence, level = directory.identify(source, blocks, decision)
-    doc = {"schema_version": 1, "source": {"path": source.as_posix(), "filename": path.name,
-             "format": path.suffix.lower(), "sha256": before, "box_reference": None, **origin},
-            "metadata": metadata, "metadata_evidence": evidence, "academic_level": level,
-            "review_flags": flags, "sections": document_sections(blocks), "tables": tables}
-    return apply_document_policy(doc, source, blocks, path, decision)
+def extract_file(path, source, directory, identity, decision, extraction_key, refresh=False):
+    raw = None if refresh else read_snapshot("evidence", extraction_key)
+    action = "evidence_cache" if raw is not None else "extracted"
+    if raw is None:
+        blocks, flags, tables = extract(path)
+        if digest(path) != identity["sha256"]:
+            raise OSError("Source changed during extraction.")
+        if not any(body_text(block).strip() for block in blocks):
+            raise ValueError("No readable text was recovered.")
+        raw = {"review_flags": flags, "sections": document_sections(blocks), "tables": tables}
+        if not any("failed" in flag or "unavailable" in flag for flag in flags):
+            save_snapshot("evidence", extraction_key, raw, replace=refresh)
+    doc = dict.fromkeys(("schema_version", "source", "metadata", "metadata_evidence", "academic_level"))
+    doc.update(schema_version=1, source=identity, **raw)
+    return resolve_document(doc, source, directory, path, decision), action
 
 
-def reuse_metadata(output, old, source, directory, original, decision=None):
+def reuse_metadata(output, old, source, directory, original, decision=None, *, seed_key=None):
     doc = json.loads((output / old["outputs"]["json"]["path"]).read_bytes())
     if doc["source"]["path"] != source.as_posix() or doc["source"]["sha256"] != old["source"]["sha256"]:
         raise ValueError("Saved source identity differs from the manifest.")
+    if seed_key:
+        flags = doc.get("extraction_flags", doc["review_flags"])
+        if not any("failed" in flag or "unavailable" in flag for flag in flags):
+            raw = {"review_flags": flags, "sections": doc["sections"], "tables": doc["tables"]}
+            if "legacy_word_verification" in doc:
+                raw["legacy_word_verification"] = doc["legacy_word_verification"]
+            if read_snapshot("evidence", seed_key) is None:
+                save_snapshot("evidence", seed_key, raw)
+    return resolve_document(doc, source, directory, original, decision)
+
+
+def resolve_document(doc, source, directory, original, decision):
     blocks = [block for section in doc["sections"] for block in section["blocks"]]
     metadata, evidence, level = directory.identify(source, blocks, decision)
     doc.update({"metadata": metadata, "metadata_evidence": evidence, "academic_level": level})
     return apply_document_policy(doc, source, blocks, original, decision)
+
+
+def reuse_pair(output, old, same_bytes):
+    artifacts = old.get("outputs", {})
+    complete = set(artifacts) == {"json", "markdown"}
+    for artifact in artifacts.values():
+        target = output / artifact["path"]
+        if not target.is_file():
+            complete = False
+        elif digest(target) != artifact["sha256"]:
+            raise ValueError(f"Saved artifact has local changes: {artifact['path']}")
+    return complete and same_bytes
+
+
+def matching_signature(offerings_hash):
+    modules = ("syllabus_metadata.py", "course_offerings.py", "xlsx_rows.py")
+    code = b"".join(Path(__file__).with_name(name).read_bytes() for name in modules)
+    functions = (resolve_document, apply_document_policy, is_board_of_regents, opening_lines,
+                 markdown, markdown_tables, fence, body_text)
+    rules = "".join(inspect.getsource(function) for function in functions).encode()
+    constants = [sorted(ACCEPTED_EXTRACTION_FLAGS), REGENTS_LABEL.pattern, REGENTS_TITLE.pattern, PUBLIC_TITLE.pattern]
+    return sha256(code + rules + json_bytes(constants) + UNIT_KEY.read_bytes() + offerings_hash.encode()).hexdigest()
 
 
 def paired_paths(source, graduate, duplicate):
@@ -448,7 +509,8 @@ def save_pair(output, paths, doc, previous, version=None):
 
 
 def choose_sources(candidates, intake, prior, directory):
-    fingerprints = {path: digest(path) for path in candidates}
+    identities = {path: fingerprint_source(path) for path in candidates}
+    fingerprints = {path: identity[0] for path, identity in identities.items()}
     groups = defaultdict(list)
     for path, fingerprint in fingerprints.items():
         groups[fingerprint].append(path)
@@ -477,7 +539,7 @@ def choose_sources(candidates, intake, prior, directory):
                     FORMATS[path.suffix.lower()], spelling(source), source.as_posix())
 
         selected.add(min(copies, key=preference))
-    return [path for path in candidates if path in selected], fingerprints
+    return [path for path in candidates if path in selected], identities
 
 
 def retire_duplicate_pair(output, item, keeper):
@@ -532,17 +594,19 @@ def run(args):
     code, semester = semester_code(intake, args.semester)
     workbook = args.course_directory.resolve() if args.course_directory else course_directory_path(ROOT, semester)
     offerings = find_offerings(intake)
-    offerings_hash = digest(offerings)
-    course_directory = CourseDirectory(workbook, semester, offerings)
+    offerings_hash, snapshot = offerings_snapshot(offerings)
+    course_directory = CourseDirectory(workbook, semester, offerings, snapshot=snapshot)
     output = ROOT / f"cannonical{code}"
     work = ROOT / "work" / "syllabus-extraction" / code
     baseline = ROOT / "reports" / f"syllabus-extraction-{code}.json"
     report = baseline.with_stem(f"{baseline.stem}_{args.version}") if args.version else baseline
     previous_report = args.previous_manifest or baseline
-    modules = [Path(__file__).with_name(name) for name in ("syllabus_formats.py", "syllabus_metadata.py",
-                                                          "pdf_tables.py", "course_offerings.py", "xlsx_rows.py")]
     decisions = json.loads(DECISIONS.read_bytes())
-    recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), *modules, UNIT_KEY, DECISIONS, workbook, offerings])).hexdigest()
+    matching_recipe = matching_signature(offerings_hash)
+    reader = Path(__file__).with_name("syllabus_formats.py").read_bytes()
+    section_schema = "".join(inspect.getsource(function) for function in (body_text, document_sections)).encode()
+    extraction_recipe = sha256(reader + section_schema + (ROOT / "requirements.txt").read_bytes()).hexdigest()
+    pdf_recipe = sha256(Path(__file__).with_name("pdf_tables.py").read_bytes()).hexdigest()
     with run_lock(work):
         if args.version and report.exists():
             raise FileExistsError(f"Versioned manifest already exists: {report}")
@@ -551,10 +615,12 @@ def run(args):
                                        or previous.get("output") != str(output)):
             raise ValueError("The previous manifest must describe this semester, intake, and canonical folder.")
         journal = work / "archives.json"
+        started = perf_counter()
         if args.metadata_only:
             log, archives = (json.loads(journal.read_bytes()) if journal.is_file() else {}), []
         else:
             log, archives = expand_archives(intake, work, journal, args.clean_intake)
+        timings = {"archive": round(perf_counter() - started, 3)}
         origins = archive_origins(log)
         directories, paths = tree(intake)
         entries = list(inventory(paths, intake, archives))
@@ -563,43 +629,64 @@ def run(args):
                               key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
         if not source_files:
             raise ValueError("No supported syllabi found in the semester intake.")
-        candidates, fingerprints = choose_sources(source_files, intake, prior, course_directory)
-        duplicates = {path.relative_to(intake).as_posix() for path in fingerprints.keys() - set(candidates)}
+        candidates, identities = choose_sources(source_files, intake, prior, course_directory)
+        duplicates = {path.relative_to(intake).as_posix() for path in identities.keys() - set(candidates)}
         entries = [entry for entry in entries if entry["path"] not in duplicates]
         stem_counts = Counter(spelling(path.relative_to(intake).with_suffix("")) for path in candidates)
         documents = []
         assigned = set()
+        actions = Counter()
         for kind in sorted({path.suffix.lower() for path in candidates}, key=FORMATS.get):
+            started = perf_counter()
             batch = [path for path in candidates if path.suffix.lower() == kind]
             print(f"{kind}: {len(batch)} files", flush=True)
             def process(path):
-                rel = path.relative_to(intake).as_posix()
+                source = path.relative_to(intake)
+                rel = source.as_posix()
                 old = prior.get(rel, {})
+                fingerprint, stamp = identities[path]
                 try:
-                    if digest(path) != fingerprints[path]:
+                    if file_stamp(path) != stamp:
                         raise OSError("Source changed after duplicate detection.")
-                    reuse_batch = args.version and previous.get("course_offerings_sha256") == offerings_hash
-                    verify_saved = args.metadata_only or (not args.refresh and (reuse_batch or previous.get("recipe") == recipe))
-                    verified = (verify_saved and old.get("status") in {"saved", "already_present"}
-                                and set(old.get("outputs", {})) == {"json", "markdown"}
-                                and fingerprints[path] == old["source"].get("sha256")
-                                and all((output / artifact["path"]).is_file() and
-                                        digest(output / artifact["path"]) == artifact["sha256"]
-                                        for artifact in old["outputs"].values()))
-                    if args.metadata_only:
-                        if not verified:
-                            raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
-                        return old, reuse_metadata(output, old, Path(rel), course_directory, path,
-                                                   decisions.get(fingerprints[path]))
-                    if verified:
-                        return old | {"status": "already_present"}, None
-                    return old, extract_file(path, intake, course_directory, origins.get(rel, {}), decisions.get(fingerprints[path]))
+                    original = old.get("source", {})
+                    same_bytes = original.get("sha256") == fingerprint
+                    origin = origins.get(rel, {})
+                    identity = {"path": rel, "filename": path.name, "format": kind, "sha256": fingerprint,
+                                "box_reference": original.get("box_reference") if same_bytes else None}
+                    if same_bytes:
+                        identity = original | identity
+                    if origin.get("archive_member_sha256") == fingerprint:
+                        identity.update(origin)
+                    decision = decisions.get(fingerprint)
+                    match_key = sha256(json_bytes([matching_recipe, identity, decision])).hexdigest()
+                    extract_key = sha256(json_bytes([extraction_recipe, pdf_recipe if kind == ".pdf" else None,
+                                                     kind, fingerprint])).hexdigest()
+                    keys = {"match_key": match_key, "extract_key": extract_key}
+                    verified = reuse_pair(output, old, same_bytes)
+                    if args.metadata_only and not verified:
+                        raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
+                    extraction_current = old.get("extract_key", extract_key) == extract_key
+                    if verified and not args.refresh and (extraction_current or args.metadata_only):
+                        if not extraction_current:
+                            keys["extract_key"] = old["extract_key"]
+                        if old.get("match_key") == match_key:
+                            return {key: value for key, value in (old | {"status": "already_present"}).items()
+                                    if key != "reason"}, None, "reused"
+                        doc = reuse_metadata(output, old, source, course_directory, path, decision,
+                                             seed_key=extract_key if "extract_key" not in old else None)
+                        doc["source"] = identity
+                        return old | keys, doc, "rematched"
+                    doc, action = extract_file(path, source, course_directory, identity, decision, extract_key, args.refresh)
+                    return old | keys, doc, action
                 except Exception as error:
-                    return {"source": old.get("source", {"path": rel}), "status": "unresolved",
-                            "reason": f"{type(error).__name__}: {error}", "outputs": old.get("outputs", {})}, None
+                    failed = old | {"source": old.get("source", {"path": rel, "sha256": fingerprint}),
+                                    "status": "unresolved", "reason": f"{type(error).__name__}: {error}",
+                                    "outputs": old.get("outputs", {})}
+                    return failed, None, "unresolved"
 
             with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-                for path, (item, doc) in zip(batch, pool.map(process, batch), strict=True):
+                for path, (item, doc, action) in zip(batch, pool.map(process, batch), strict=True):
+                    actions[action] += 1
                     if doc is None:
                         assigned.update(spelling(Path(artifact["path"])) for artifact in item.get("outputs", {}).values())
                         documents.append(item)
@@ -616,14 +703,16 @@ def run(args):
                         outputs = save_pair(output, paths, doc, item.get("outputs", {}), args.version)
                         assigned.update(spelling(Path(artifact["path"])) for artifact in outputs.values())
                         documents.append({"source": doc["source"], "status": "saved", "outputs": outputs,
+                                          "match_key": item["match_key"], "extract_key": item["extract_key"],
                                           "academic_level": doc["academic_level"], "metadata": doc["metadata"],
                                           "syllabus_type": doc["syllabus_type"],
                                           "include_in_statistics": doc["include_in_statistics"],
                                           "metadata_issues": doc["metadata_evidence"]["issues"],
                                           "review_flags": doc["review_flags"]})
                     except Exception as error:
-                        documents.append({"source": doc["source"], "status": "unresolved",
+                        documents.append({"source": item.get("source", doc["source"]), "status": "unresolved",
                                           "reason": str(error), "outputs": item.get("outputs", {})})
+            timings[kind] = round(perf_counter() - started, 3)
 
         discovered = {doc["source"]["path"] for doc in documents}
         keepers = {doc["source"]["sha256"]: doc for doc in documents if doc["status"] != "unresolved"}
@@ -652,6 +741,8 @@ def run(args):
         statistical_documents = [doc for doc in documents if doc["status"] != "unresolved"
                                  and doc["include_in_statistics"]]
         summary = {"documents": dict(Counter(doc["status"] for doc in documents)),
+                   "processing": dict(actions),
+                   "elapsed_seconds": timings,
                    "duplicate_intake_copies_omitted": len(duplicates),
                    "academic_levels": dict(Counter(doc["academic_level"] for doc in statistical_documents)),
                    "inventory": dict(Counter(entry["status"] for entry in archived_entries.values())),
@@ -662,7 +753,7 @@ def run(args):
                     "intake": str(intake), "course_directory": str(workbook), "output": str(output),
                     "course_offerings": str(offerings), "course_offerings_sha256": offerings_hash,
                     "roster_concordance": course_directory.concordance,
-                    "recipe": recipe, "directories": directories, "inventory": list(archived_entries.values()),
+                    "directories": directories, "inventory": list(archived_entries.values()),
                     "archives": list(all_archives.values()), "summary": summary, "documents": documents,
                     "pending_duplicate_cleanup": cleanup}
         if digest(offerings) != offerings_hash:

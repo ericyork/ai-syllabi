@@ -82,7 +82,7 @@ def opening_lines(blocks):
 
 
 class CourseDirectory:
-    def __init__(self, workbook, semester, offerings):
+    def __init__(self, workbook, semester, offerings, *, snapshot=None):
         directory_keys = set()
         for tab in workbook_rows(workbook.read_bytes(), collapse_whitespace=False):
             columns = {label: col for col, label in tab[0].items()} if tab else {}
@@ -99,7 +99,7 @@ class CourseDirectory:
                 directory_keys.add((row["Course"], row["Section"]))
         if not directory_keys:
             raise ValueError(f"No course sections in {workbook}.")
-        period, records, raw_count = load_offerings(offerings)
+        period, records, raw_count = snapshot if snapshot is not None else load_offerings(offerings)
         if period != semester:
             raise ValueError(f"The Course Offerings workbook covers {period}, expected {semester}.")
         units, _ = owning_unit_codes(records)

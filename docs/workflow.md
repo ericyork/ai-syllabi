@@ -1,5 +1,17 @@
 # v10 workflow
 
+## Incremental semester update
+
+```sh
+node bin/update-semester.mjs intake-26Fall
+```
+
+Drop the Workday Course Offerings workbook and any syllabus files or archives into the semester intake. Save confirmed decisions by source SHA-256 in `bin/syllabus-decisions.json`. The update command reads the semester from Workday, picks the latest Task 2 manifest and latest completed reconciliation for the same intake, and uses one local timestamp for the run. Pass `--version` to choose the timestamp, `--jobs` to change the extraction worker count, or `--refresh` to rerun extraction, such as after updating installed document tools. If a run fails after publishing its Task 2 manifest, a fresh version picks up its verified copies and the latest completed reconciliation.
+
+Tasks 1–3 share a normalized Workday snapshot in `data/corpus.sqlite3` keyed by workbook digest and roster parser. An unchanged roster reuses the existing formatted workbook. Task 2 stores extracted sections, page and paragraph locators, links, tables, OCR, and flags in SQLite by source digest, format, and extractor version. It still publishes and verifies the requested Markdown and JSON copies. It matches saved evidence again when the roster, matching rules, source context, or that syllabus's decision changes. A missing export can be regenerated from cached evidence. Existing edited artifacts surface for review. The first run from a legacy manifest verifies and seeds the cache from the previous pairs and checks their metadata once.
+
+When a retained ZIP matches its journal entry, verify its unpacked members in place and reuse them. The incremental command keeps originals in intake. Use the separate explicit cleanup operation for verified archives. The manifest records counts for reused pairs, rematched pairs, reexports from cached evidence, and source extractions, along with elapsed times by format. Task 3 verifies saved exports and groups open items by course and issue in the coverage report. Repeat runs retain versioned outputs and preserve hash-keyed decisions and accepted unknowns.
+
 ## Task 1 Intake
 
 Run this task from the repository root at the start of semester processing.

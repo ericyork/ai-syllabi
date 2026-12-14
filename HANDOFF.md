@@ -2,7 +2,7 @@
 
 Updated December 14, 2026.
 
-The checkout is on local branch `v10`, forked from `main` at `57aefd5`. The verified pre-v10 Git bundle is at `work/archive/pre-v10-57aefd5.bundle`.
+The checkout is on `refactor/incremental-pipeline`, based on the verified v10 merge into `main` at `7f11bea`. The verified pre-v10 Git bundle is at `work/archive/pre-v10-57aefd5.bundle`.
 
 ## Resume here
 
@@ -10,9 +10,9 @@ The latest Fall 2026 batch is `dec-14-26_2-32pm`. Task 2 added 324 verified Mark
 
 Review of the English batch is complete. The verified `dec-14-26_3-20pm` run has zero open items, 27 accepted section unknowns, and 1,040 confirmed Workday sections across 493 distinct courses from 780 reporting-eligible syllabi. The 13 reviewed copies preserve their source sections and tables. Two pages flagged for missing text were verified blank in the original ZIP members.
 
-For the next batch, use `reports/syllabus-extraction-F26_dec-14-26_3-20pm.json` as the previous Task 2 manifest and `reports/reconciliation-F26_dec-14-26_3-20pm.json` for Task 3 review continuity. The latest report and workbook are `reports/coursesF26reconciled_dec-14-26_3-20pm.md` and `cannonicalF26/dataF26reconciled_dec-14-26_3-20pm.xlsx`. If defining a new operation, record its contract in [the workflow spec](docs/workflow.md#contract-for-future-tasks).
+For the next batch, run `node bin/update-semester.mjs intake-26Fall`. The command discovers the latest manifests. The verified `dec-14-26_3-53pm` run reused all 820 pairs from the same roster, and its coverage is saved in `reports/coursesF26reconciled_dec-14-26_3-53pm.md` and `cannonicalF26/dataF26reconciled_dec-14-26_3-53pm.xlsx`. See [the incremental update contract](docs/workflow.md#incremental-semester-update).
 
-The [efficiency proposal](CONTEXT.md#proposed-efficiency-work) records the measured bottlenecks, shared roster and evidence design, and December 14 replay criteria for future implementation.
+The [efficiency proposal and results](CONTEXT.md#efficiency-work) record the measured bottlenecks, shared roster and evidence design, and verified December 14 replay.
 
 The initial Fall 2026 unmatched-course review is complete. The baseline manifest at `reports/syllabus-extraction-F26.json` records 496 verified canonical pairs and 27 eligible cases with section unknowns. The user confirmed the decisions in `bin/syllabus-decisions.json` and accepted the initial extraction as saved, including both legacy Word comparisons. Use Workday Course Offerings as the authority for coverage and keep the extracted syllabus wording intact. Omit Board of Regents copies from review and statistics. See [the Task 2 contract](docs/workflow.md#task-2-duplicate).
 

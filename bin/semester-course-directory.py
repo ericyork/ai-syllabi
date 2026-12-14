@@ -2,6 +2,7 @@
 
 import argparse
 from functools import cache
+import json
 from pathlib import Path
 import re
 from string import ascii_uppercase
@@ -12,7 +13,7 @@ from zipfile import BadZipFile
 import xlsxwriter
 from xlsxwriter.exceptions import XlsxWriterException
 
-from course_offerings import course_directory_path, display_section, find_offerings, load_offerings, owning_unit_codes
+from course_offerings import course_directory_path, display_section, find_offerings, offerings_snapshot, owning_unit_codes
 from xlsx_rows import workbook_rows
 
 
@@ -148,11 +149,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Semester intake folder or exact Course Offerings XLSX path")
     parser.add_argument("--output", type=Path, help="Override the course directory path under cannonical<term>/")
+    parser.add_argument("--snapshot-info", action="store_true", help="Print roster and directory paths without writing a workbook.")
     args = parser.parse_args()
     try:
         source = find_offerings(args.input)
-        period, records, source_rows = load_offerings(source)
-        output = args.output or course_directory_path(ROOT, period)
+        digest, (period, records, source_rows) = offerings_snapshot(source)
+        default_output = course_directory_path(ROOT, period)
+        if args.snapshot_info:
+            print(json.dumps({"source": str(source.resolve()), "sha256": digest,
+                              "directory": str(default_output), "term": default_output.parent.name.removeprefix("cannonical")}))
+            return
+        output = args.output or default_output
         if output.suffix.lower() != ".xlsx" or output.resolve() == source.resolve():
             raise ValueError("Output must be an XLSX path separate from the source workbook.")
         units, guesses = owning_unit_codes(records)

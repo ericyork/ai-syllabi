@@ -9,12 +9,20 @@
 | `package.json` | Node.js ES module configuration |
 | `requirements.txt` and `.venv/` | Pinned Python dependencies and the local environment |
 | `intake-26Fall/` | Current semester drop folder, also accessible through the Desktop alias |
-| `data/` | Reserved for future v10 corpus files |
+| `data/` | Local SQLite roster snapshots and extracted evidence |
 | `cannonical<term>/` | Formatted course directory and the Markdown and JSON syllabus trees |
 | `reports/` | Run manifests and reports |
 | `work/` | Local staging and checkpoints |
 
 Task 1 uses XlsxWriter from the existing Python environment. The established document utilities for future extraction work are Poppler's `pdftotext` and `pdfinfo` and LibreOffice's `soffice`.
+
+## Update a semester
+
+```sh
+node bin/update-semester.mjs intake-26Fall
+```
+
+This runs Intake, Duplicate, and Reconcile together and uses the latest local manifests for continuity. New syllabi and review corrections can go through the same run. See [the incremental update contract](docs/workflow.md#incremental-semester-update) for versioning, reuse, and verification.
 
 ## Task 1 Intake
 

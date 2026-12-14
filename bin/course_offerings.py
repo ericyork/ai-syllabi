@@ -1,11 +1,13 @@
 """Read and normalize the semester Course Offerings workbook."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 import re
 from typing import NamedTuple
 
 from xlsx_rows import workbook_rows
+from corpus_store import read_snapshot, save_snapshot
 
 
 UNIT_KEY = Path(__file__).with_name("owning-unit-abbreviations.json")
@@ -109,10 +111,28 @@ def merge_section(previous, section):
     return previous._replace(**merged)
 
 
+def offerings_snapshot(source):
+    content = source.read_bytes()
+    digest = sha256(content).hexdigest()
+    parser = Path(__file__).read_bytes() + Path(__file__).with_name("xlsx_rows.py").read_bytes()
+    key = sha256(parser + digest.encode()).hexdigest()
+    saved = read_snapshot("roster", key)
+    if saved is None:
+        period, records, count = parse_offerings(content)
+        saved = period, list(records), count
+        save_snapshot("roster", key, saved)
+    period, records, count = saved
+    return digest, (period, tuple(Section(*row) for row in records), count)
+
+
 def load_offerings(source):
+    return offerings_snapshot(source)[1]
+
+
+def parse_offerings(content):
     records = {}
     source_rows = 0
-    for sheet_number, rows in enumerate(workbook_rows(source.read_bytes(), collapse_whitespace=False), 1):
+    for sheet_number, rows in enumerate(workbook_rows(content, collapse_whitespace=False), 1):
         columns = None
         for row_number, row in enumerate(rows, 1):
             if columns is None:
