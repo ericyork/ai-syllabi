@@ -4,6 +4,7 @@
 /reports/
 /work/
 /exports/
+/cannonical*/
 *.db
 *.db-*
 *.sqlite

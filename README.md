@@ -23,6 +23,15 @@ Task 1 uses XlsxWriter from the existing Python environment. The established doc
 
 This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Offerings workbook. See the [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) for the required columns, tab assignments, and verification. The revised Fall 2026 trial is `reports/course-directory-Fall26-all-sections.xlsx`.
 
+## Task 2. Extract syllabi
+
+```sh
+.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall \
+  --course-directory reports/course-directory-Fall26-all-sections.xlsx --clean-intake
+```
+
+The [Task 2 contract](docs/workflow.md#task-2-syllabus-extraction) describes the canonical copies, the course metadata, and the intake cleanup. The Fall 2026 copies live in `cannonicalF26/` and the run manifest is `reports/syllabus-extraction-F26.json`.
+
 ## Previous workflow
 
 The baseline is commit `57aefd5` on `main`. A verified Git bundle of that baseline is in `work/archive/pre-v10-57aefd5.bundle`. It contains the tracked project history.

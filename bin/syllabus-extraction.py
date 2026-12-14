@@ -1,0 +1,527 @@
+"""Task 2: Build mirrored canonical Markdown and JSON copies of semester syllabi."""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import stat
+import sys
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+import unicodedata
+from zipfile import ZipFile
+
+from syllabus_formats import MAX_MEMBER_BYTES, extract
+from syllabus_metadata import CourseDirectory
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FORMATS = {ext: order for order, ext in enumerate(
+    (".doc", ".pdf", ".docx", ".dotx", ".docm", ".dotm", ".dot", ".rtf", ".odt"))}
+EXCLUDED = {".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".csv", ".tsv", ".numbers",
+            ".png", ".jpeg", ".jpg", ".gif", ".svg", ".tif", ".tiff", ".heic", ".heif",
+            ".webp", ".bmp", ".ico", ".eps", ".avif", ".jfif", ".psd"}
+TERM_NAMES = {"f": "Fall", "fall": "Fall", "s": "Spring", "spring": "Spring",
+              "su": "Summer", "summer": "Summer", "w": "Winter", "winter": "Winter"}
+TERM_PREFIXES = {"Fall": "F", "Spring": "S", "Summer": "Su", "Winter": "W"}
+
+
+def semester_code(intake, explicit):
+    label = (explicit or intake.name.removeprefix("intake-")).lower()
+    match = re.fullmatch(r"(\d{2}|\d{4})[ _-]*([a-z]+)|([a-z]+)[ _-]*(\d{2}|\d{4})", label)
+    if not match or (match[2] or match[3]) not in TERM_NAMES:
+        raise ValueError("Supply a semester such as F26, S27, Su27, or W27 with --semester.")
+    year = (match[1] or match[4])[-2:]
+    season = TERM_NAMES[match[2] or match[3]]
+    return TERM_PREFIXES[season] + year, season + year
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def json_bytes(value):
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def save(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        staged = Path(handle.name)
+    try:
+        staged.write_bytes(content)
+        if staged.read_bytes() != content:
+            raise OSError(f"Read-back differs: {path}")
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+@contextmanager
+def run_lock(work):
+    work.mkdir(parents=True, exist_ok=True)
+    lock = work / ".running"
+    try:
+        lock.mkdir()
+    except FileExistsError as error:
+        raise ValueError(f"Task 2 already has a run lock at {lock}.") from error
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
+
+def tree(root):
+    directories, files = [], []
+    for directory, subdirs, names in root.walk(follow_symlinks=False):
+        subdirs[:] = sorted(name for name in subdirs if name not in {"__MACOSX", ".AppleDouble"}
+                           and not name.startswith("."))
+        directories.extend((directory / name).relative_to(root).as_posix() for name in subdirs)
+        files.extend(directory / name for name in sorted(names))
+    return sorted(directories), sorted(files)
+
+
+def spelling(path):
+    return unicodedata.normalize("NFC", path.as_posix()).casefold()
+
+
+def stage_zip(archive, stage):
+    hashes = {}
+    objects = {}
+    with ZipFile(archive) as package:
+        for member in package.infolist():
+            name = member.orig_filename
+            path = PurePosixPath(name)
+            mode = stat.S_IFMT(member.external_attr >> 16)
+            if (not path.parts or path.is_absolute() or ".." in path.parts or "\\" in name or
+                    ":" in path.parts[0] or "\0" in name or
+                    mode not in {0, stat.S_IFREG, stat.S_IFDIR} or member.file_size > MAX_MEMBER_BYTES):
+                raise ValueError(f"Unsafe archive entry {name!r}.")
+            for parent in [*reversed(path.parents[:-1]), path]:
+                key = spelling(parent)
+                is_dir = parent != path or member.is_dir()
+                existing = objects.get(key)
+                if existing and (existing != (parent, is_dir) or not is_dir):
+                    raise ValueError(f"Colliding archive entry {name!r}.")
+                objects[key] = (parent, is_dir)
+            destination = stage.joinpath(*path.parts)
+            if member.is_dir():
+                destination.mkdir(parents=True, exist_ok=True)
+                continue
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            expected = sha256()
+            with package.open(member) as stream, destination.open("xb") as output:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    expected.update(chunk)
+                    output.write(chunk)
+            if destination.stat().st_size != member.file_size or digest(destination) != expected.hexdigest():
+                raise OSError(f"Archive read-back differs: {name!r}.")
+            hashes[path.as_posix()] = expected.hexdigest()
+    return hashes
+
+
+def expand_archives(intake, work, journal, clean):
+    log = json.loads(journal.read_bytes()) if journal.is_file() else {}
+    results, seen = [], set()
+    while True:
+        _, paths = tree(intake)
+        candidates = [path for path in paths if path.suffix.lower() == ".zip" and path not in seen
+                      and path.is_file() and not path.is_symlink() and not path.name.startswith(".")]
+        if not candidates:
+            return log, results
+        for archive in candidates:
+            seen.add(archive)
+            relative = archive.relative_to(intake).as_posix()
+            destination = archive.with_suffix("")
+            if destination == archive or destination.is_symlink():
+                results.append({"path": relative, "status": "unresolved", "reason": "Unsafe ZIP destination"})
+                continue
+            try:
+                before = digest(archive)
+                with TemporaryDirectory(dir=work, prefix="zip-") as temporary:
+                    staged = Path(temporary) / "members"
+                    staged.mkdir()
+                    hashes = stage_zip(archive, staged)
+                    if destination.exists():
+                        previous = log.get(relative)
+                        if not previous or previous["sha256"] != before or not all(
+                            (destination / member).is_file() and not (destination / member).is_symlink()
+                            and digest(destination / member) == value for member, value in hashes.items()
+                        ) or not hashes:
+                            raise FileExistsError(f"Archive destination already exists: {destination}")
+                    else:
+                        staged.rename(destination)
+                    if digest(archive) != before or not all(
+                        digest(destination / member) == value for member, value in hashes.items()
+                    ):
+                        raise OSError("Archive or unpacked contents changed during verification.")
+                    log[relative] = {"sha256": before, "directory": destination.relative_to(intake).as_posix(),
+                                     "members": hashes}
+                    save(journal, json_bytes(log))
+                    if clean:
+                        archive.unlink()
+                results.append({"path": relative, "status": "unpacked", "removed_zip": clean,
+                                "directory": log[relative]["directory"], "files": len(hashes)})
+            except Exception as error:
+                results.append({"path": relative, "status": "unresolved", "reason": str(error)})
+
+
+def archive_origins(log):
+    origins = {}
+    for archive, entry in log.items():
+        for member, fingerprint in entry["members"].items():
+            origins[f'{entry["directory"]}/{member}'] = {"archive": archive, "archive_member": member,
+                                                          "archive_sha256": entry["sha256"],
+                                                          "archive_member_sha256": fingerprint}
+    return origins
+
+
+def location(block):
+    return {name: block[name] for name in ("part", "paragraph", "page") if name in block}
+
+
+def body_text(block):
+    native = block["text"]
+    ocr = block.get("ocr", {}).get("text", "")
+    if not native.strip():
+        return ocr
+    if ocr and " ".join(ocr.split()).casefold() != " ".join(native.split()).casefold():
+        return native + "\n\n" + ocr
+    return native
+
+
+def document_sections(blocks):
+    sections = []
+    for block in blocks:
+        previous_part = sections[-1]["location"].get("part") if sections else None
+        starts = (not sections or block.get("heading_level") or "page" in block or
+                  block.get("part") != previous_part)
+        if starts:
+            heading = block["text"].strip() if block.get("heading_level") else None
+            sections.append({"ordinal": len(sections) + 1, "heading": heading,
+                             "heading_level": block.get("heading_level"),
+                             "location": location(block), "blocks": []})
+        sections[-1]["blocks"].append(block)
+    for section in sections:
+        section["text"] = "\n\n".join(text for block in section["blocks"] if
+                                       (text := body_text(block)))
+    return sections
+
+
+def fence(text):
+    length = max((len(match[0]) for match in re.finditer(r"`+", text)), default=0)
+    marker = "`" * max(3, length + 1)
+    return f"{marker}text\n{text}\n{marker}"
+
+
+def markdown_tables(tables):
+    result = {}
+    for table in tables:
+        rows = table["rows"]
+        if "part" not in table or not rows or not rows[0].get("header"):
+            continue
+        width = len(rows[0]["cells"])
+        if width < 2 or any(len(row["cells"]) != width for row in rows):
+            continue
+        cells = [cell for row in rows for cell in row["cells"]]
+        if any(cell.get("column_span", 1) != 1 or "vertical_merge" in cell for cell in cells):
+            continue
+        paragraphs = [number for cell in cells for number in cell["paragraphs"]]
+        if not paragraphs:
+            continue
+        values = [[cell["text"].replace("|", "\\|").replace("\n", "<br>") for cell in row["cells"]]
+                  for row in rows]
+        values.insert(1, ["---"] * width)
+        result[table["part"], paragraphs[0]] = (paragraphs, "\n".join("| " + " | ".join(row) + " |"
+                                                                    for row in values))
+    return result
+
+
+def markdown(doc):
+    front = {**doc["metadata"], "Source File": doc["source"]["path"], "SHA-256": doc["source"]["sha256"],
+             "Academic Level": doc["academic_level"]}
+    yaml = [f"{json.dumps(key, ensure_ascii=False)}: {json.dumps(value, ensure_ascii=False)}"
+            for key, value in front.items()]
+    chunks = ["---\n" + "\n".join(yaml) + "\n---"]
+    tables = markdown_tables(doc["tables"])
+    for section in doc["sections"]:
+        loc = section["location"]
+        if section["heading"]:
+            heading = " ".join(section["heading"].splitlines())
+            if heading:
+                chunks.append("#" * min(section["heading_level"], 6) + " " + heading)
+        elif "page" in loc:
+            chunks.append(f"## Page {loc['page']}")
+        elif loc.get("part") and loc["part"] != "word/document.xml":
+            label = Path(loc["part"]).stem
+            chunks.append("## " + label.replace("footnotes", "Footnotes").replace("endnotes", "Endnotes"))
+        blocks = section["blocks"]
+        table_end = 0
+        table_links = []
+        for index, block in enumerate(blocks):
+            text = block["text"]
+            table = tables.get((block.get("part"), block.get("paragraph"))) if index >= table_end else None
+            if table:
+                paragraphs, rendered = table
+                span = blocks[index:index + len(paragraphs)]
+                if [part.get("paragraph") for part in span] == paragraphs and not any(
+                    part.get("heading_level") for part in span
+                ):
+                    chunks.append(rendered)
+                    table_end = index + len(span)
+            if index >= table_end and text.strip() and not block.get("heading_level"):
+                chunks.append(fence(text) if "page" in block else text)
+            ocr = block.get("ocr", {}).get("text")
+            if ocr and " ".join(ocr.split()).casefold() != " ".join(text.split()).casefold():
+                chunks.append("<!-- OCR from source page " + str(block["page"]) + " -->\n\n" + fence(ocr))
+            links = []
+            for link in block["links"]:
+                url = link.get("url")
+                if not url:
+                    continue
+                label = " ".join((link.get("label") or url).split())
+                label = label.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+                target = url.replace("<", "%3C").replace(">", "%3E").replace("\n", "%0A")
+                links.append(f"[{label}](<{target}>)")
+            if index < table_end:
+                table_links.extend(links)
+                if index + 1 == table_end and table_links:
+                    chunks.append(" · ".join(dict.fromkeys(table_links)))
+                    table_links.clear()
+            elif links:
+                chunks.append(" · ".join(dict.fromkeys(links)))
+    return ("\n\n".join(chunks) + "\n").encode()
+
+
+def extract_file(path, intake, directory, origin):
+    source = path.relative_to(intake)
+    before = digest(path)
+    if origin and origin.get("archive_member_sha256") != before:
+        origin = {}
+    blocks, flags, tables = extract(path)
+    if digest(path) != before:
+        raise OSError("Source changed during extraction.")
+    if not any(body_text(block).strip() for block in blocks):
+        raise ValueError("No readable text was recovered.")
+    metadata, evidence, level = directory.identify(source, blocks)
+    return {"schema_version": 1, "source": {"path": source.as_posix(), "filename": path.name,
+             "format": path.suffix.lower(), "sha256": before, "box_reference": None, **origin},
+            "metadata": metadata, "metadata_evidence": evidence, "academic_level": level,
+            "review_flags": flags, "sections": document_sections(blocks), "tables": tables}
+
+
+def paired_paths(source, graduate, duplicate):
+    parent = source.parent
+    if graduate and parent.name.casefold() != "grad":
+        parent /= "grad"
+    stem = source.name if duplicate else source.stem
+    return {"json": Path("json") / parent / (stem + ".json"),
+            "markdown": Path("markdown") / parent / (stem + ".md")}
+
+
+def save_pair(output, paths, doc, previous):
+    content = {"json": json_bytes(doc), "markdown": markdown(doc)}
+    for kind, leaf in paths.items():
+        path = output / leaf
+        if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent.is_relative_to(output)):
+            raise ValueError(f"Output path includes a symbolic link: {path}")
+        if path.exists():
+            actual = digest(path)
+            owned = previous.get(kind, {})
+            if actual != sha256(content[kind]).hexdigest() and (
+                owned.get("path") != leaf.as_posix() or owned.get("sha256") != actual
+            ):
+                raise ValueError(f"Existing output has local changes or belongs to another source: {path}")
+    for kind, leaf in paths.items():
+        path = output / leaf
+        save(path, content[kind])
+    for kind, old in previous.items():
+        leaf = Path(old["path"])
+        if leaf != paths.get(kind) and leaf.parts and leaf.parts[0] in {"json", "markdown"} and ".." not in leaf.parts:
+            former = output / leaf
+            if former.is_file() and not former.is_symlink() and digest(former) == old["sha256"]:
+                former.unlink()
+    return {kind: {"path": leaf.as_posix(), "sha256": sha256(content[kind]).hexdigest()}
+            for kind, leaf in paths.items()}
+
+
+def select_directory(semester, explicit):
+    if explicit:
+        return explicit.resolve()
+    stem = ROOT / "reports" / f"course-directory-{semester}"
+    full = stem.with_name(stem.name + "-all-sections.xlsx")
+    return full if full.is_file() else stem.with_suffix(".xlsx")
+
+
+def inventory(paths, intake, archive_results):
+    zip_paths = {entry["path"] for entry in archive_results}
+    for path in paths:
+        rel = path.relative_to(intake).as_posix()
+        suffix = path.suffix.lower()
+        if path.is_symlink() or not path.is_file():
+            status = "unresolved"
+        elif rel in zip_paths:
+            status = "archive"
+        elif path.name.startswith((".", "~$")) or "__MACOSX" in path.parts:
+            status = "system"
+        elif suffix in FORMATS:
+            status = "syllabus"
+        elif len(Path(rel).parts) == 1 and re.search(r"course[\s_.-]*offern?ings.*\.xlsx$", path.name, re.I):
+            status = "course_offerings"
+        elif suffix in EXCLUDED:
+            status = "excluded"
+        else:
+            status = "unsupported"
+        yield {"path": rel, "status": status, "format": suffix}
+
+
+def move_excluded(intake, entries, destination):
+    for entry in entries:
+        if entry["status"] != "excluded":
+            continue
+        source = intake / entry["path"]
+        target = destination / entry["path"]
+        try:
+            if target.exists() or target.is_symlink():
+                raise FileExistsError(target)
+            fingerprint = digest(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source.rename(target)
+            if digest(target) != fingerprint:
+                if not source.exists():
+                    target.rename(source)
+                raise OSError("Excluded-file archive read-back differs.")
+            entry.update({"status": "archived_excluded", "archived_to": str(target.relative_to(ROOT)),
+                          "sha256": fingerprint})
+        except OSError as error:
+            entry.update({"status": "unresolved", "reason": str(error)})
+
+
+def run(args):
+    path = args.intake
+    if not path.exists() and path.name in {"intake-26Fall", "intake-26F"}:
+        path = path.with_name("intake-26Fall" if path.name == "intake-26F" else "intake-26F")
+    intake = path.resolve(strict=True)
+    if not intake.is_dir():
+        raise ValueError("Task 2 requires a semester intake folder.")
+    code, semester = semester_code(intake, args.semester)
+    workbook = select_directory(semester, args.course_directory)
+    course_directory = CourseDirectory(workbook, semester)
+    output = ROOT / f"cannonical{code}"
+    work = ROOT / "work" / "syllabus-extraction" / code
+    report = ROOT / "reports" / f"syllabus-extraction-{code}.json"
+    recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), Path(__file__).with_name(
+        "syllabus_formats.py"), Path(__file__).with_name("syllabus_metadata.py"),
+        Path(__file__).with_name("pdf_tables.py"), workbook])).hexdigest()
+    with run_lock(work):
+        journal = work / "archives.json"
+        log, archives = expand_archives(intake, work, journal, args.clean_intake)
+        origins = archive_origins(log)
+        directories, paths = tree(intake)
+        entries = list(inventory(paths, intake, archives))
+        if args.clean_intake:
+            move_excluded(intake, entries, ROOT / "work" / "archive" / f"excluded-{code}")
+        previous = json.loads(report.read_bytes()) if report.is_file() else {}
+        prior = {item["source"]["path"]: item for item in previous.get("documents", [])}
+        candidates = sorted((intake / item["path"] for item in entries if item["status"] == "syllabus"),
+                            key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
+        if not candidates:
+            raise ValueError("No supported syllabi found in the semester intake.")
+        stem_counts = Counter(spelling(path.relative_to(intake).with_suffix("")) for path in candidates)
+        documents = []
+        assigned = set()
+        for kind in sorted({path.suffix.lower() for path in candidates}, key=FORMATS.get):
+            batch = [path for path in candidates if path.suffix.lower() == kind]
+            print(f"{kind}: {len(batch)} files", flush=True)
+            def process(path):
+                rel = path.relative_to(intake).as_posix()
+                old = prior.get(rel, {})
+                try:
+                    if (not args.refresh and old.get("status") in {"saved", "already_present"}
+                            and previous.get("recipe") == recipe and digest(path) == old["source"]["sha256"]
+                            and all((output / artifact["path"]).is_file() and
+                                    digest(output / artifact["path"]) == artifact["sha256"]
+                                    for artifact in old["outputs"].values())):
+                        return old | {"status": "already_present"}, None
+                    return old, extract_file(path, intake, course_directory, origins.get(rel, {}))
+                except Exception as error:
+                    return {"source": {"path": rel}, "status": "unresolved",
+                            "reason": f"{type(error).__name__}: {error}", "outputs": old.get("outputs", {})}, None
+
+            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                for path, (item, doc) in zip(batch, pool.map(process, batch), strict=True):
+                    if doc is None:
+                        assigned.update(spelling(Path(artifact["path"])) for artifact in item.get("outputs", {}).values())
+                        documents.append(item)
+                        continue
+                    relative = path.relative_to(intake)
+                    options = [stem_counts[spelling(relative.with_suffix(""))] > 1, True]
+                    try:
+                        for duplicate in dict.fromkeys(options):
+                            paths = paired_paths(relative, doc["academic_level"] == "graduate", duplicate)
+                            if not any(spelling(leaf) in assigned for leaf in paths.values()):
+                                break
+                        else:
+                            raise ValueError("Two sources resolve to the same output filename.")
+                        outputs = save_pair(output, paths, doc, item.get("outputs", {}))
+                        assigned.update(spelling(path) for path in paths.values())
+                        documents.append({"source": doc["source"], "status": "saved", "outputs": outputs,
+                                          "academic_level": doc["academic_level"], "metadata": doc["metadata"],
+                                          "metadata_issues": doc["metadata_evidence"]["issues"],
+                                          "review_flags": doc["review_flags"]})
+                    except Exception as error:
+                        documents.append({"source": doc["source"], "status": "unresolved",
+                                          "reason": str(error), "outputs": item.get("outputs", {})})
+
+        discovered = {doc["source"]["path"] for doc in documents}
+        for rel, item in prior.items():
+            if rel not in discovered:
+                documents.append(item | {"status": "unresolved", "reason": "Source is absent; prior outputs retained."})
+        archived_entries = {entry["path"]: entry for entry in previous.get("inventory", [])
+                            if entry["status"] == "archived_excluded"}
+        archived_entries.update({entry["path"]: entry for entry in entries})
+        all_archives = {item["path"]: item for item in previous.get("archives", [])}
+        all_archives.update({item["path"]: item for item in archives})
+        summary = {"documents": dict(Counter(doc["status"] for doc in documents)),
+                   "academic_levels": dict(Counter(doc["academic_level"] for doc in documents
+                                         if doc["status"] != "unresolved")),
+                   "inventory": dict(Counter(entry["status"] for entry in archived_entries.values())),
+                   "metadata_review": sum(bool(doc.get("metadata_issues")) for doc in documents),
+                   "flags": dict(Counter(flag for doc in documents for flag in doc.get("review_flags", [])))}
+        manifest = {"schema_version": 1, "timestamp": datetime.now(timezone.utc).isoformat(), "semester": code,
+                    "intake": str(intake), "course_directory": str(workbook), "output": str(output),
+                    "recipe": recipe, "directories": directories, "inventory": list(archived_entries.values()),
+                    "archives": list(all_archives.values()), "summary": summary, "documents": documents}
+        save(report, json_bytes(manifest))
+        print(json.dumps(summary, indent=2))
+        print(f"Report: {report}")
+        return int(bool(summary["documents"].get("unresolved") or summary["inventory"].get("unresolved")
+                        or any(item["status"] == "unresolved" for item in all_archives.values())))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("intake", type=Path)
+    parser.add_argument("--semester", help="Override the semester inferred from the intake folder name.")
+    parser.add_argument("--course-directory", type=Path, help="Path to the semester's Task 1 workbook.")
+    parser.add_argument("--clean-intake", action="store_true",
+                        help="Discard verified ZIPs and move excluded spreadsheets and images to the local archive.")
+    parser.add_argument("--refresh", action="store_true", help="Re-extract previously verified pairs.")
+    parser.add_argument("--jobs", type=int, default=3)
+    args = parser.parse_args()
+    if not 1 <= args.jobs <= 8:
+        parser.error("--jobs must be between 1 and 8.")
+    try:
+        return run(args)
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"Task 2: {error}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

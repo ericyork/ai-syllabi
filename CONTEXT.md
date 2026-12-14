@@ -24,4 +24,8 @@ The semester Course Offerings workbook is the first required input. Task 1 makes
 
 The user's Fall 2026 Undergraduate tab supplies the formatting for future workbooks. Apply its fonts, gray palette, widths, and short labels to every tab. The dark gray border follows each owning-unit group's perimeter, with lighter course dividers inside and white and light gray striping by course. Display owning unit abbreviations, sort by those abbreviations, and separate meeting times with a middle dot. All 42 Fall 2026 owning units matched the existing project key.
 
-The project is paused at the verified Task 1 workbook. The next operation will be defined by the user on resumption.
+## Second v10 task
+
+Task 2 creates a structured Markdown and JSON copy of each syllabus in intake order by file format, starting with legacy Word, then PDF, then DOCX and other Word materials. Mirror the intake under `cannonical<term>/markdown/` and `cannonical<term>/json/`. Move graduate syllabi, including cross-listed undergraduate and graduate documents, into `grad/` at their source folder level. Keep separate copies for separate intake paths, even when their content hashes match. Use Task 1 metadata and preserve the source evidence for uncertain matches. Verify both copies and retire verified ZIPs and excluded spreadsheets or images from intake using the explicit cleanup mode.
+
+The Fall 2026 run verified 546 source paths, including 65 graduate files, with 94 document metadata cases identified for review. The [Task 2 contract](docs/workflow.md#task-2-syllabus-extraction) records the schema, cleanup, and trial results.

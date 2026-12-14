@@ -19,6 +19,25 @@ Run this task from the repository root at the start of semester processing.
 
 The revised Fall 2026 directory contains all 3,399 distinct source sections across **Undergraduate** (1,743), **Experiential and Internship** (238), **Independent Study** (188), **Labs** (544), and **Graduate** (686). See `reports/course-directory-Fall26-all-sections.xlsx` for the formatted trial. The latest user-edited style reference is saved locally at `work/archive/course-directory-Fall26-unit-border-reference-2026-12-13.xlsx`.
 
+## Task 2. Syllabus extraction
+
+```sh
+.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall \
+  --course-directory reports/course-directory-Fall26-all-sections.xlsx --clean-intake
+```
+
+1. Read the semester intake and its Task 1 course directory. Use `--semester` if the intake name does not encode its term. Local output directories follow the requested spelling and season prefixes, for example `cannonicalF26`, `cannonicalS27`, `cannonicalSu27`, and `cannonicalW27`.
+2. Expand each ZIP into a folder beside it named for the archive stem. Verify all extracted files before discarding a ZIP in `--clean-intake` mode. Unsafe archives and conflicting destinations are listed for review. Preserve the extraction provenance under `work/syllabus-extraction/`.
+3. Inventory the folders and files. Keep the top-level Course Offerings workbook for Task 1. In `--clean-intake` mode, move other spreadsheets and images to `work/archive/excluded-<term>/` with their intake paths. Record unsupported files and skip filesystem metadata. Process `.doc`, then `.pdf`, then `.docx` and the remaining supported Word formats.
+4. Read each document into its own source-located sections. Keep explicit Word headings and the underlying paragraph text, including header, footer, note, and text-box parts. Render simple Word tables with marked headers in Markdown. Keep recoverable Word tables and PDF table geometry in JSON. Keep PDF pages as source-ordered text, and run Tesseract on blank or sparse pages. Save recoverable hyperlink destinations with the relevant text or page.
+5. Populate all course directory metadata keys from syllabus identifiers, section and instructor wording, filenames, folder clues, and roster matches. Keep evidence and conflicts in JSON. Use null for unknown metadata. Any syllabus that explicitly covers a 5000-level or higher course goes into a `grad/` folder at the source file's level, including shared undergraduate and graduate syllabi.
+6. Keep matching paths under `cannonical<term>/markdown/` and `cannonical<term>/json/`. Replace the source extension with `.md` or `.json`. For colliding stems, retain the source extension before the new one. Markdown starts with YAML metadata. JSON includes source identity and SHA-256, academic level, metadata and its evidence, section heading and text, source blocks, tables, and review flags.
+7. Verify both copies by reading them back. The manifest `reports/syllabus-extraction-<term>.json` lists the tree, document outputs, review flags, exclusions, and unresolved items. Reruns reuse verified pairs with the same source and processing inputs. `--refresh` requests re-extraction. Outputs with local edits are surfaced for review.
+
+Task 2 uses the existing Python environment, Poppler, and LibreOffice. Tesseract with English language data supports PDF OCR. On macOS a plain-text fallback is available for legacy `.doc` when headless LibreOffice fails. Its results are flagged for review.
+
+The Fall 2026 run verified 546 pairs from 496 distinct source hashes, including 65 files in mirrored `grad/` folders. It moved seven ancillary workbooks to `work/archive/excluded-F26/`. There were no ZIPs in the intake at the start of this run. The manifest identifies 94 documents with metadata issues. LibreOffice converted both legacy Word files. An independent text comparison excluding raw hyperlink field instructions recovered over 98% of the source tokens in each conversion, and the structured copies retained 47 link records across those two files.
+
 ## Contract for future tasks
 
 | Field | What to specify |
