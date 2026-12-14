@@ -24,6 +24,9 @@ SYLLABUS_SCOPE = re.compile(r"^(?:(?:this\s+)?(?:course\s+)?syllabus\b.{0,65}|(?
                             r"all\b(?:\s|$)", re.I)
 LAB_LABEL = re.compile(r"(?:^|[ _.-])lab(?:oratory|s)?(?=\d|[^A-Za-z]|$)", re.I)
 DESIGNATOR_LINE = re.compile(r"^course\s+(?:designator|designation|code|number)\s*$", re.I)
+REFERENCE_CLAUSE = re.compile(r"\b(?:pre[- ]?requisites?|co[- ]?requisites?|prior completion|"
+                              r"(?:previous|former|old|prior)\s+course\s+(?:number|code|designator)|"
+                              r"formerly\s+(?:listed|numbered|known|taught)\b|formerly\s+(?=[A-Z]{2,}\s*\d))\b", re.I)
 
 
 def distinct(values):
@@ -184,11 +187,12 @@ class CourseDirectory:
             if explicit and not line[explicit.end():].strip() and index + 1 < len(lines):
                 line, location = lines[index + 1]
             value = line[explicit.end():] if explicit and explicit.end() < len(line) and COURSE_LABEL.match(line) else line
-            found = self.codes(re.split(r"\b(?:pre|co)[- ]?requisites?\b", value, 1, flags=re.I)[0], math_context)
-            if found and re.search(r"\d{4}\s+lab(?:oratory)?\b", value, re.I):
+            designation, *references = REFERENCE_CLAUSE.split(value, maxsplit=1)
+            found = self.codes(designation, math_context)
+            if found and re.search(r"\d{4}\s+lab(?:oratory)?\b", designation, re.I):
                 found = [code + "L" if code + "L" in self.rows else code for code in found]
             if not found and explicit:
-                other = re.match(r"^([A-Z][A-Z& ]{1,12})\s+(\d{4}[A-Z]{0,2})\b", value)
+                other = re.match(r"^([A-Z][A-Z& ]{1,12})\s+(\d{4}[A-Z]{0,2})\b", designation)
                 if other:
                     found = [self.canonical(*other.groups())]
             first_code = self.pattern.search(line)
@@ -198,6 +202,11 @@ class CourseDirectory:
                           (starts_with_course or "syllabus" in line.casefold()))):
                 item = {"method": "course_label" if explicit else "leading_heading",
                         "text": line, "location": location, "courses": found}
+                if references:
+                    referenced = [code for code in self.codes(references[0], math_context)
+                                  if code not in found and code not in filename_codes]
+                    if referenced:
+                        item["referenced_courses"] = referenced
                 if explicit:
                     evidence.append(item)
                     break
