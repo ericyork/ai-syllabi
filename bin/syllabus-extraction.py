@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 import unicodedata
 from zipfile import ZipFile
 
+from course_offerings import OFFERINGS_NAME, UNIT_KEY, find_offerings
 from syllabus_formats import MAX_MEMBER_BYTES, extract
 from syllabus_metadata import CourseDirectory
 
@@ -316,6 +317,15 @@ def extract_file(path, intake, directory, origin):
             "review_flags": flags, "sections": document_sections(blocks), "tables": tables}
 
 
+def reuse_metadata(output, old, source, directory):
+    doc = json.loads((output / old["outputs"]["json"]["path"]).read_bytes())
+    if doc["source"]["path"] != source.as_posix() or doc["source"]["sha256"] != old["source"]["sha256"]:
+        raise ValueError("Saved source identity differs from the manifest.")
+    blocks = [block for section in doc["sections"] for block in section["blocks"]]
+    metadata, evidence, level = directory.identify(source, blocks)
+    return doc | {"metadata": metadata, "metadata_evidence": evidence, "academic_level": level}
+
+
 def paired_paths(source, graduate, duplicate):
     parent = source.parent
     if graduate and parent.name.casefold() != "grad":
@@ -372,7 +382,7 @@ def inventory(paths, intake, archive_results):
             status = "system"
         elif suffix in FORMATS:
             status = "syllabus"
-        elif len(Path(rel).parts) == 1 and re.search(r"course[\s_.-]*offern?ings.*\.xlsx$", path.name, re.I):
+        elif len(Path(rel).parts) == 1 and OFFERINGS_NAME.search(path.name):
             status = "course_offerings"
         elif suffix in EXCLUDED:
             status = "excluded"
@@ -412,16 +422,20 @@ def run(args):
         raise ValueError("Task 2 requires a semester intake folder.")
     code, semester = semester_code(intake, args.semester)
     workbook = select_directory(semester, args.course_directory)
-    course_directory = CourseDirectory(workbook, semester)
+    offerings = find_offerings(intake)
+    course_directory = CourseDirectory(workbook, semester, offerings)
     output = ROOT / f"cannonical{code}"
     work = ROOT / "work" / "syllabus-extraction" / code
     report = ROOT / "reports" / f"syllabus-extraction-{code}.json"
-    recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), Path(__file__).with_name(
-        "syllabus_formats.py"), Path(__file__).with_name("syllabus_metadata.py"),
-        Path(__file__).with_name("pdf_tables.py"), workbook])).hexdigest()
+    modules = [Path(__file__).with_name(name) for name in ("syllabus_formats.py", "syllabus_metadata.py",
+                                                          "pdf_tables.py", "course_offerings.py", "xlsx_rows.py")]
+    recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), *modules, UNIT_KEY, workbook, offerings])).hexdigest()
     with run_lock(work):
         journal = work / "archives.json"
-        log, archives = expand_archives(intake, work, journal, args.clean_intake)
+        if args.metadata_only:
+            log, archives = (json.loads(journal.read_bytes()) if journal.is_file() else {}), []
+        else:
+            log, archives = expand_archives(intake, work, journal, args.clean_intake)
         origins = archive_origins(log)
         directories, paths = tree(intake)
         entries = list(inventory(paths, intake, archives))
@@ -443,15 +457,21 @@ def run(args):
                 rel = path.relative_to(intake).as_posix()
                 old = prior.get(rel, {})
                 try:
-                    if (not args.refresh and old.get("status") in {"saved", "already_present"}
-                            and previous.get("recipe") == recipe and digest(path) == old["source"]["sha256"]
-                            and all((output / artifact["path"]).is_file() and
-                                    digest(output / artifact["path"]) == artifact["sha256"]
-                                    for artifact in old["outputs"].values())):
+                    verify_saved = args.metadata_only or (not args.refresh and previous.get("recipe") == recipe)
+                    verified = (verify_saved and set(old.get("outputs", {})) == {"json", "markdown"}
+                                and digest(path) == old["source"].get("sha256")
+                                and all((output / artifact["path"]).is_file() and
+                                        digest(output / artifact["path"]) == artifact["sha256"]
+                                        for artifact in old["outputs"].values()))
+                    if args.metadata_only:
+                        if not verified:
+                            raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
+                        return old, reuse_metadata(output, old, Path(rel), course_directory)
+                    if verified:
                         return old | {"status": "already_present"}, None
                     return old, extract_file(path, intake, course_directory, origins.get(rel, {}))
                 except Exception as error:
-                    return {"source": {"path": rel}, "status": "unresolved",
+                    return {"source": old.get("source", {"path": rel}), "status": "unresolved",
                             "reason": f"{type(error).__name__}: {error}", "outputs": old.get("outputs", {})}, None
 
             with ThreadPoolExecutor(max_workers=args.jobs) as pool:
@@ -493,9 +513,12 @@ def run(args):
                                          if doc["status"] != "unresolved")),
                    "inventory": dict(Counter(entry["status"] for entry in archived_entries.values())),
                    "metadata_review": sum(bool(doc.get("metadata_issues")) for doc in documents),
+                   "metadata_issues": dict(Counter(issue for doc in documents for issue in doc.get("metadata_issues", []))),
                    "flags": dict(Counter(flag for doc in documents for flag in doc.get("review_flags", [])))}
         manifest = {"schema_version": 1, "timestamp": datetime.now(timezone.utc).isoformat(), "semester": code,
                     "intake": str(intake), "course_directory": str(workbook), "output": str(output),
+                    "course_offerings": str(offerings), "course_offerings_sha256": digest(offerings),
+                    "roster_concordance": course_directory.concordance,
                     "recipe": recipe, "directories": directories, "inventory": list(archived_entries.values()),
                     "archives": list(all_archives.values()), "summary": summary, "documents": documents}
         save(report, json_bytes(manifest))
@@ -512,11 +535,15 @@ def main():
     parser.add_argument("--course-directory", type=Path, help="Path to the semester's Task 1 workbook.")
     parser.add_argument("--clean-intake", action="store_true",
                         help="Discard verified ZIPs and move excluded spreadsheets and images to the local archive.")
-    parser.add_argument("--refresh", action="store_true", help="Re-extract previously verified pairs.")
+    rerun = parser.add_mutually_exclusive_group()
+    rerun.add_argument("--refresh", action="store_true", help="Re-extract previously verified pairs.")
+    rerun.add_argument("--metadata-only", action="store_true", help="Update metadata from verified source-located text.")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
     if not 1 <= args.jobs <= 8:
         parser.error("--jobs must be between 1 and 8.")
+    if args.metadata_only and args.clean_intake:
+        parser.error("--metadata-only cannot be used with --clean-intake.")
     try:
         return run(args)
     except (OSError, ValueError, KeyError) as error:
