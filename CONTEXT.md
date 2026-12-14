@@ -37,3 +37,15 @@ For future syllabus reports, list confirmed syllabus course codes absent from th
 ## Task 3 Reconcile
 
 Task 3 applies the agreed review rules to verified canonical evidence, records Workday section matches and separate confirmed syllabus codes, and surfaces any remaining decisions. The initial Fall 2026 run is saved in `reports/reconciliation-F26.json`. Keep one-off decisions by content hash and version changes to reusable review rules. See the [Task 3 contract](docs/workflow.md#task-3-reconcile).
+
+For the additional Fall 2026 batch, the user requested timestamped versions of changed outputs and chose the local filename format `mmm-dd-yy_h-mm(am|pm)`. Use one timestamp per run and keep earlier outputs. Task 2 added 324 unique syllabi in the December 14 English batch. The user confirmed the first cases and authorized applying the same evidence checks to the remaining cases in the batch. All 13 items are resolved. The final reconciliation reports 1,040 Workday sections and 493 distinct courses, with 27 accepted section unknowns carried forward. See [HANDOFF.md](HANDOFF.md) for the versioned paths and restart point.
+
+## Proposed efficiency work
+
+Keep Tasks 1–3 as workflow checkpoints. Have Task 1 normalize Workday into a shared semester roster snapshot and generate the formatted workbook from it. Have Task 2 retain extracted text, locators, tables, links, and OCR by source digest and extractor version. Have Task 3 match that evidence against the roster and store decisions separately. Local SQLite can hold the roster, evidence, and review state. Continue publishing the verified Markdown, JSON, and Excel outputs.
+
+Use a single update command with separate reuse rules. A new source needs extraction and matching. A changed roster needs matching from stored evidence. A review decision needs to update only the affected syllabus. A formatting change needs to rerender the affected export. Reuse the archive journal on verified retries, and keep full checks for new or changed inputs, audits, and purge. Group similar review cases with their individual evidence before applying decisions.
+
+The December 14 measurements put PDF work first for compute savings. Of 4,817 pages in 389 PDFs, 677 ran through OCR. Three heavily scanned samples spent 7–9 seconds each on OCR and 4–7 seconds on table detection, with no tables found. The 820-document metadata replay took about 1.1 seconds before source hashing and writes, even though only 13 pairs needed updates. Reconciliation and workbook read-back verification each took about half a second in isolation. An isolated retained-ZIP replay took about 1.3 seconds and wrote roughly 404 MiB of scratch data. These local measurements cover individual steps and a small PDF sample.
+
+Start by splitting reuse rules and validating a replay of the December 14 review. It should reproduce 1,040 confirmed Workday sections across 493 courses while changing only the 13 affected pairs and calling no converters or OCR. Then time a fresh mixed batch and test cheaper PDF table detection against the existing page geometry and schedule continuation evidence before adopting it.

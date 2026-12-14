@@ -50,7 +50,11 @@ The initial implementation reads the verified Task 2 manifest, canonical JSON, a
 .venv/bin/python -B bin/reconcile.py reports/syllabus-extraction-F26.json
 ```
 
-The command verifies the source hashes and confirmed Workday rows. It writes `reports/reconciliation-F26.json` with source links for matched sections, confirmed syllabus codes outside Workday, accepted section unknowns, and open review items. Reconcile reads extracted syllabus evidence and writes the reconciliation report.
+The command verifies both canonical files and confirmed Workday rows. It writes `reports/reconciliation-F26.json` with source paths for matched sections, confirmed syllabus codes outside Workday, accepted section unknowns, and open review items.
+
+It also copies the processed offerings workbook to `cannonicalF26/dataF26reconciled.xlsx`. Its first worksheet, **reconcile**, includes every offered section and adds **Copied?** after Enrolled. **Yes** requires a confirmed Workday section match with a verified Markdown and JSON pair. **No** covers the other offered sections. Excel colors the two values with conditional formatting. The five Intake tabs remain in the workbook.
+
+The human-readable report is saved at `reports/coursesF26reconciled.md`. It covers a snapshot, Workday coverage, syllabus courses outside Workday, and remaining exceptions. The snapshot lists owning unit abbreviations alphabetically under **Units not reporting** when fewer than 5% of the unit's distinct Workday courses have a confirmed pair for at least one section. The percentage combines undergraduate and graduate courses. Use `--report-only` to regenerate the Markdown from a reconcile workbook whose statuses still agree with the verified matches and Workday roster.
 
 ### Review ruleset v1
 
@@ -62,8 +66,22 @@ The command verifies the source hashes and confirmed Workday rows. It writes `re
 | Section scope | Use all offered sections when the source explicitly says all. Keep accepted unknown sections as unknown and retain any confirmed matches elsewhere in the same syllabus. |
 | Off-roster codes | List user-confirmed syllabus codes absent from Workday separately and show any explicit Workday equivalents. |
 | Reusable decisions | Record one-off confirmations in `bin/syllabus-decisions.json` by source SHA-256. Promote recurring decisions into general rules when the evidence supports them, and increment the ruleset version when applying a changed rule. |
+| PDF page review | Verify the source hash and render the original numbered page, including archive members. For a verified blank page, record the flag and finding under `extraction_review` in the hash-keyed decision. The saved JSON retains the original flag and the review finding. |
 
 The Fall 2026 trial verifies 702 distinct Workday section matches from 456 reporting-eligible syllabi, with 18 confirmed syllabus codes outside Workday and 27 accepted section unknowns. The review list is empty.
+
+### Additional intake batches
+
+Use one local timestamp for a versioned run, for example `dec-14-26_3-30pm`. Verify Task 1 against Workday and reuse the existing formatted workbook when the roster is unchanged. When the source roster changes, use Task 1's `--output` to write a timestamped workbook and pass that path to Task 2 with `--course-directory`.
+
+```sh
+.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall --version dec-14-26_3-30pm --previous-manifest reports/syllabus-extraction-F26.json
+.venv/bin/python -B bin/reconcile.py reports/syllabus-extraction-F26_dec-14-26_3-30pm.json --version dec-14-26_3-30pm
+```
+
+Task 2 reads the previous manifest and verifies reusable pairs. New syllabi receive their usual mirrored paths. Changed pairs and the run manifest receive the timestamp before their extension. Task 3 writes a timestamped workbook and reports. Previously accepted section unknowns carry forward by syllabus hash and course, and new section unknowns remain open. For later batches, pass the preceding Task 2 manifest and use `--previous-reconciliation` to carry forward the preceding review state.
+
+After recording review decisions for an ingested batch, run Task 2 with `--metadata-only`, a new `--version`, and the latest verified `--previous-manifest`. Run Task 3 with the same version and the previous reconciliation. The December 14 English review updated 13 pairs and confirmed 8 additional Workday sections. The verified final run has zero open items.
 
 ## Contract for future tasks
 

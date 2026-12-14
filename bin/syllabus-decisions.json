@@ -361,5 +361,160 @@
       ]
     },
     "reason": "User confirmed the five Sharp Workday sections and MUSIC 3180I for the separate out-of-Workday listing."
+  },
+  "781790ad7ba3d6cc74873d8f33bc937f4fb3c7641f1b9fbb9b51a89bae938237": {
+    "primary_course": "ENGL 2500",
+    "courses_covered": [
+      "ENGL 2500"
+    ],
+    "sections": {
+      "ENGL 2500": [
+        "27"
+      ]
+    },
+    "reason": "User confirmed Workday ENGL 2500-27. The filename, instructor, and meeting time match Workday, and page 1 gives the course designator as ENGL 2500H."
+  },
+  "b056d2a17c21d14fb29c769c2fb765c197f2bf5acdf070d5bdb0663b6113c6e0": {
+    "primary_course": "ENGL 2500",
+    "courses_covered": [
+      "ENGL 2500"
+    ],
+    "sections": {
+      "ENGL 2500": [
+        "32"
+      ]
+    },
+    "reason": "User confirmed Workday ENGL 2500-32. The filename, instructor, and meeting time match Workday, and page 1 gives the course designator as ENGL 2500H."
+  },
+  "25098bbf265c5d2a3a2db216a1800af9ff08f3a138f4d3a1b13f7d4fd390852a": {
+    "primary_course": "ENGL 3140",
+    "courses_covered": [
+      "ENGL 3140"
+    ],
+    "sections": {
+      "ENGL 3140": [
+        "AU"
+      ]
+    },
+    "reason": "User confirmed Workday ENGL 3140-AU based on the filename and instructor. Page 1 says Online and Workday lists Hybrid."
+  },
+  "ef684395da4a1e6498615c0afaa23193d179850dca9c11650b394758d654bbf1": {
+    "primary_course": "ENGL 5360",
+    "courses_covered": [
+      "ENGL 5360",
+      "GRST 5360"
+    ],
+    "sections": {
+      "ENGL 5360": [
+        "01"
+      ],
+      "GRST 5360": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed the graduate cross-listing ENGL 5360 and GRST 5360, both section 01, from the designation on page 1. Neither code appears in the Fall 2026 LAS Workday roster."
+  },
+  "3e9d952271603dbef13f17d7cc10b8bc38905eac5300e88a4b89d5c9e2d4001d": {
+    "primary_course": "ENGL 5360",
+    "courses_covered": [
+      "ENGL 5360",
+      "GRST 5360"
+    ],
+    "sections": {
+      "ENGL 5360": [
+        "02"
+      ],
+      "GRST 5360": [
+        "02"
+      ]
+    },
+    "reason": "User confirmed the graduate cross-listing ENGL 5360 and GRST 5360, both section 02, from the page 1 designation and filename. Neither code appears in the Fall 2026 LAS Workday roster."
+  },
+  "b77bd3eb5da85addeb848d12ed8c5bfe52bef435a47ed8c0f59eeddff91209f9": {
+    "primary_course": "ENGL 4250",
+    "courses_covered": [
+      "ENGL 4250",
+      "LING 4250"
+    ],
+    "sections": {
+      "ENGL 4250": [
+        "02"
+      ],
+      "LING 4250": [
+        "02"
+      ]
+    },
+    "reason": "User confirmed section 02 under both Workday codes. The instructor and Monday/Wednesday meeting time match page 1. The filename says section 01."
+  },
+  "da374bde6cfbd8b49ae4aa76e5236c461fd62a69d70501b7c316be2f72cebb23": {
+    "primary_course": "ENGL 0990S",
+    "courses_covered": [
+      "ENGL 0990S"
+    ],
+    "sections": {
+      "ENGL 0990S": [
+        "01"
+      ]
+    },
+    "reason": "Workday ENGL 0990S-01 matches the Nonnative Speaking title, filename section, and Monday/Wednesday/Friday 8:50–9:40 a.m. time on page 1. Page 1 lists Jayme Wilken and gives the course designator as ENGL 990S."
+  },
+  "d3f887d9f003c4e31d334643f60f21cfaccd99defbf31c01af8802f3699b7144": {
+    "primary_course": "ENGL 0990S",
+    "courses_covered": [
+      "ENGL 0990S"
+    ],
+    "sections": {
+      "ENGL 0990S": [
+        "02"
+      ]
+    },
+    "reason": "Workday ENGL 0990S-02 matches the Nonnative Speaking title, filename section, and Monday/Wednesday/Friday 9:55–10:45 a.m. time on page 1. Page 1 lists Gary Ockey and gives the course designator as ENGL 990S."
+  },
+  "b6617be7eb901797dc23083cacbd5d73fc7e28e9f9e90015ec80b0e8063dd4e3": {
+    "primary_course": "ENGL 0990S",
+    "courses_covered": [
+      "ENGL 0990S"
+    ],
+    "sections": {
+      "ENGL 0990S": [
+        "03"
+      ]
+    },
+    "reason": "Workday ENGL 0990S-03 matches the Nonnative Speaking title, filename section, and Monday/Wednesday/Friday 11:00–11:50 a.m. time on page 1. Page 1 lists Gi Jung Kim and gives the course designator as ENGL 990S."
+  },
+  "f7cf5c1704f5763b28c77bbc23640eb9c581017167c70cda618cd3dc00323bde": {
+    "primary_course": "ENGL 0990S",
+    "courses_covered": [
+      "ENGL 0990S"
+    ],
+    "sections": {
+      "ENGL 0990S": [
+        "05"
+      ]
+    },
+    "reason": "Workday ENGL 0990S-05 matches the Nonnative Speaking title, filename section, and Monday/Wednesday/Friday 2:15–3:05 p.m. time on page 1. Page 1 lists Biyin Xu and gives the course designator as ENGL 990S."
+  },
+  "7764c169910a25edf8735578c09bea2b8bb28feae53d216138aa013f7aaa679c": {
+    "primary_course": "ENGL 4170E",
+    "courses_covered": [
+      "ENGL 4170E"
+    ],
+    "sections": {
+      "ENGL 4170E": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "The student-teaching syllabus names English 4170E in the body and the filename lists sections 01–02. The page 1 designator says ENGL 4170. Neither form appears in the Fall 2026 LAS Workday roster."
+  },
+  "d0d77b692c4be39d684b93ab32b6f0851632e0520cd4cfac86d2eada07dfc485": {
+    "extraction_review": {
+      "no_text_on_page_8": "Verified page 8 is blank by rendering the SHA-256-verified original ZIP member."
+    }
+  },
+  "c401710bd3ba4a66b89fc0c9e94fef9c00c8ccd718f0d707872c9eec2959ab76": {
+    "extraction_review": {
+      "no_text_on_page_19": "Verified page 19 is blank by rendering the SHA-256-verified original ZIP member."
+    }
   }
 }

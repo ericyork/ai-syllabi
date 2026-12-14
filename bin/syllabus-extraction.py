@@ -61,7 +61,7 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
 
 
-def save(path, content):
+def save(path, content, preserve=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         staged = Path(handle.name)
@@ -69,7 +69,10 @@ def save(path, content):
         staged.write_bytes(content)
         if staged.read_bytes() != content:
             raise OSError(f"Read-back differs: {path}")
-        staged.replace(path)
+        if preserve:
+            path.hardlink_to(staged)
+        else:
+            staged.replace(path)
     finally:
         staged.unlink(missing_ok=True)
 
@@ -332,13 +335,19 @@ def is_board_of_regents(source, blocks):
     )
 
 
-def apply_document_policy(doc, source, blocks, original):
+def apply_document_policy(doc, source, blocks, original, decision=None):
     bor = is_board_of_regents(source, blocks)
     doc["syllabus_type"] = "board_of_regents" if bor else "standard"
     doc["include_in_statistics"] = not bor
-    extraction_flags = doc.pop("extraction_flags", doc["review_flags"])
+    extraction_flags = doc.get("extraction_flags", doc["review_flags"])
     doc["extraction_flags"] = extraction_flags
     accepted = ACCEPTED_EXTRACTION_FLAGS.copy()
+    extraction_review = (decision or {}).get("extraction_review", {})
+    if extraction_review:
+        doc["extraction_review"] = extraction_review
+        accepted.update(extraction_review)
+    else:
+        doc.pop("extraction_review", None)
     if original.suffix.lower() == ".doc" and "verify_word_conversion" in extraction_flags and shutil.which("textutil"):
         try:
             coverage = legacy_visible_text_coverage(original, blocks)
@@ -378,7 +387,7 @@ def extract_file(path, intake, directory, origin, decision=None):
              "format": path.suffix.lower(), "sha256": before, "box_reference": None, **origin},
             "metadata": metadata, "metadata_evidence": evidence, "academic_level": level,
             "review_flags": flags, "sections": document_sections(blocks), "tables": tables}
-    return apply_document_policy(doc, source, blocks, path)
+    return apply_document_policy(doc, source, blocks, path, decision)
 
 
 def reuse_metadata(output, old, source, directory, original, decision=None):
@@ -388,7 +397,7 @@ def reuse_metadata(output, old, source, directory, original, decision=None):
     blocks = [block for section in doc["sections"] for block in section["blocks"]]
     metadata, evidence, level = directory.identify(source, blocks, decision)
     doc.update({"metadata": metadata, "metadata_evidence": evidence, "academic_level": level})
-    return apply_document_policy(doc, source, blocks, original)
+    return apply_document_policy(doc, source, blocks, original, decision)
 
 
 def paired_paths(source, graduate, duplicate):
@@ -400,29 +409,41 @@ def paired_paths(source, graduate, duplicate):
             "markdown": Path("markdown") / parent / (stem + ".md")}
 
 
-def save_pair(output, paths, doc, previous):
+def save_pair(output, paths, doc, previous, version=None):
     content = {"json": json_bytes(doc), "markdown": markdown(doc)}
+    hashes = {kind: sha256(data).hexdigest() for kind, data in content.items()}
+    if version and previous.keys() == paths.keys() and all(
+        previous[kind]["sha256"] == fingerprint and (output / previous[kind]["path"]).is_file()
+        and digest(output / previous[kind]["path"]) == fingerprint for kind, fingerprint in hashes.items()
+    ):
+        return previous
+    if version and (previous or any((output / leaf).exists() for leaf in paths.values())):
+        paths = {kind: leaf.with_stem(f"{leaf.stem}_{version}") for kind, leaf in paths.items()}
     for kind, leaf in paths.items():
         path = output / leaf
         if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent.is_relative_to(output)):
             raise ValueError(f"Output path includes a symbolic link: {path}")
-        if path.exists():
+        if path.exists() and version:
+            if digest(path) != hashes[kind]:
+                raise FileExistsError(f"Versioned copy already exists with different content: {path}")
+        elif path.exists():
             actual = digest(path)
             owned = previous.get(kind, {})
-            if actual != sha256(content[kind]).hexdigest() and (
+            if actual != hashes[kind] and (
                 owned.get("path") != leaf.as_posix() or owned.get("sha256") != actual
             ):
                 raise ValueError(f"Existing output has local changes or belongs to another source: {path}")
     for kind, leaf in paths.items():
         path = output / leaf
-        save(path, content[kind])
-    for kind, old in previous.items():
+        if not version or not path.exists():
+            save(path, content[kind], preserve=bool(version))
+    for kind, old in ({} if version else previous).items():
         leaf = Path(old["path"])
         if leaf != paths.get(kind) and leaf.parts and leaf.parts[0] in {"json", "markdown"} and ".." not in leaf.parts:
             former = output / leaf
             if former.is_file() and not former.is_symlink() and digest(former) == old["sha256"]:
                 former.unlink()
-    return {kind: {"path": leaf.as_posix(), "sha256": sha256(content[kind]).hexdigest()}
+    return {kind: {"path": leaf.as_posix(), "sha256": hashes[kind]}
             for kind, leaf in paths.items()}
 
 
@@ -511,15 +532,24 @@ def run(args):
     code, semester = semester_code(intake, args.semester)
     workbook = args.course_directory.resolve() if args.course_directory else course_directory_path(ROOT, semester)
     offerings = find_offerings(intake)
+    offerings_hash = digest(offerings)
     course_directory = CourseDirectory(workbook, semester, offerings)
     output = ROOT / f"cannonical{code}"
     work = ROOT / "work" / "syllabus-extraction" / code
-    report = ROOT / "reports" / f"syllabus-extraction-{code}.json"
+    baseline = ROOT / "reports" / f"syllabus-extraction-{code}.json"
+    report = baseline.with_stem(f"{baseline.stem}_{args.version}") if args.version else baseline
+    previous_report = args.previous_manifest or baseline
     modules = [Path(__file__).with_name(name) for name in ("syllabus_formats.py", "syllabus_metadata.py",
                                                           "pdf_tables.py", "course_offerings.py", "xlsx_rows.py")]
     decisions = json.loads(DECISIONS.read_bytes())
     recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), *modules, UNIT_KEY, DECISIONS, workbook, offerings])).hexdigest()
     with run_lock(work):
+        if args.version and report.exists():
+            raise FileExistsError(f"Versioned manifest already exists: {report}")
+        previous = json.loads(previous_report.read_bytes()) if previous_report.is_file() else {}
+        if args.previous_manifest and (previous.get("semester") != code or previous.get("intake") != str(intake)
+                                       or previous.get("output") != str(output)):
+            raise ValueError("The previous manifest must describe this semester, intake, and canonical folder.")
         journal = work / "archives.json"
         if args.metadata_only:
             log, archives = (json.loads(journal.read_bytes()) if journal.is_file() else {}), []
@@ -528,7 +558,6 @@ def run(args):
         origins = archive_origins(log)
         directories, paths = tree(intake)
         entries = list(inventory(paths, intake, archives))
-        previous = json.loads(report.read_bytes()) if report.is_file() else {}
         prior = {item["source"]["path"]: item for item in previous.get("documents", [])}
         source_files = sorted((intake / item["path"] for item in entries if item["status"] == "syllabus"),
                               key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
@@ -549,8 +578,10 @@ def run(args):
                 try:
                     if digest(path) != fingerprints[path]:
                         raise OSError("Source changed after duplicate detection.")
-                    verify_saved = args.metadata_only or (not args.refresh and previous.get("recipe") == recipe)
-                    verified = (verify_saved and set(old.get("outputs", {})) == {"json", "markdown"}
+                    reuse_batch = args.version and previous.get("course_offerings_sha256") == offerings_hash
+                    verify_saved = args.metadata_only or (not args.refresh and (reuse_batch or previous.get("recipe") == recipe))
+                    verified = (verify_saved and old.get("status") in {"saved", "already_present"}
+                                and set(old.get("outputs", {})) == {"json", "markdown"}
                                 and fingerprints[path] == old["source"].get("sha256")
                                 and all((output / artifact["path"]).is_file() and
                                         digest(output / artifact["path"]) == artifact["sha256"]
@@ -582,8 +613,8 @@ def run(args):
                                 break
                         else:
                             raise ValueError("Two sources resolve to the same output filename.")
-                        outputs = save_pair(output, paths, doc, item.get("outputs", {}))
-                        assigned.update(spelling(path) for path in paths.values())
+                        outputs = save_pair(output, paths, doc, item.get("outputs", {}), args.version)
+                        assigned.update(spelling(Path(artifact["path"])) for artifact in outputs.values())
                         documents.append({"source": doc["source"], "status": "saved", "outputs": outputs,
                                           "academic_level": doc["academic_level"], "metadata": doc["metadata"],
                                           "syllabus_type": doc["syllabus_type"],
@@ -609,7 +640,8 @@ def run(args):
                 cleanup.append(item | {"cleanup_reason": "No verified canonical pair for this digest."})
                 continue
             try:
-                retire_duplicate_pair(output, item, keeper)
+                if not args.version:
+                    retire_duplicate_pair(output, item, keeper)
             except (OSError, ValueError) as error:
                 cleanup.append(item | {"cleanup_reason": str(error)})
         archived_entries = {entry["path"]: entry for entry in previous.get("inventory", [])
@@ -628,12 +660,14 @@ def run(args):
                    "flags": dict(Counter(flag for doc in statistical_documents for flag in doc["review_flags"]))}
         manifest = {"schema_version": 1, "timestamp": datetime.now(timezone.utc).isoformat(), "semester": code,
                     "intake": str(intake), "course_directory": str(workbook), "output": str(output),
-                    "course_offerings": str(offerings), "course_offerings_sha256": digest(offerings),
+                    "course_offerings": str(offerings), "course_offerings_sha256": offerings_hash,
                     "roster_concordance": course_directory.concordance,
                     "recipe": recipe, "directories": directories, "inventory": list(archived_entries.values()),
                     "archives": list(all_archives.values()), "summary": summary, "documents": documents,
                     "pending_duplicate_cleanup": cleanup}
-        save(report, json_bytes(manifest))
+        if digest(offerings) != offerings_hash:
+            raise OSError("Workday Course Offerings changed during extraction.")
+        save(report, json_bytes(manifest), preserve=bool(args.version))
         print(json.dumps(summary, indent=2))
         print(f"Report: {report}")
         return int(bool(cleanup or summary["documents"].get("unresolved") or summary["inventory"].get("unresolved")
@@ -645,6 +679,8 @@ def main():
     parser.add_argument("intake", type=Path)
     parser.add_argument("--semester", help="Override the semester inferred from the intake folder name.")
     parser.add_argument("--course-directory", type=Path, help="Path to the semester's Task 1 workbook.")
+    parser.add_argument("--version", help="Add this timestamp to changed pairs and the new run manifest.")
+    parser.add_argument("--previous-manifest", type=Path, help="Read prior verified pairs from this manifest.")
     parser.add_argument("--clean-intake", action="store_true",
                         help="Discard ZIP archives after verified unpacking.")
     rerun = parser.add_mutually_exclusive_group()
@@ -652,6 +688,10 @@ def main():
     rerun.add_argument("--metadata-only", action="store_true", help="Update metadata from verified source-located text.")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
+    if args.version and not re.fullmatch(r"[a-z]{3}-\d{2}-\d{2}_(?:[1-9]|1[0-2])-[0-5]\d[ap]m", args.version):
+        parser.error("Use a version such as dec-14-26_3-30pm.")
+    if args.previous_manifest and not args.previous_manifest.is_file():
+        parser.error("The previous manifest does not exist.")
     if not 1 <= args.jobs <= 8:
         parser.error("--jobs must be between 1 and 8.")
     if args.metadata_only and args.clean_intake:

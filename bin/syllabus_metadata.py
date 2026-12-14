@@ -175,6 +175,8 @@ class CourseDirectory:
         return text_codes, None
 
     def identify(self, path, blocks, decision=None):
+        if decision and "courses_covered" not in decision:
+            decision = None
         lines = opening_lines(blocks)
         filename = path.stem
         math_context = any("math" in part.casefold() for part in path.parts)

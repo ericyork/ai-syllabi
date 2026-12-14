@@ -38,7 +38,7 @@ The [Task 2 contract](docs/workflow.md#task-2-duplicate) describes the canonical
 .venv/bin/python -B bin/reconcile.py reports/syllabus-extraction-F26.json
 ```
 
-This writes `reports/reconciliation-F26.json`. See the [Task 3 contract and review rules](docs/workflow.md#task-3-reconcile).
+This writes `reports/reconciliation-F26.json`, `cannonicalF26/dataF26reconciled.xlsx`, and the human-readable `reports/coursesF26reconciled.md`. Use `--report-only` to refresh the Markdown from an existing verified reconcile workbook. See the [Task 3 contract and review rules](docs/workflow.md#task-3-reconcile).
 
 ## Previous workflow
 
