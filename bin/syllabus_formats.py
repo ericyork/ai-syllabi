@@ -228,6 +228,15 @@ def ocr_sparse_pages(path, blocks, flags):
                 flags.append(f"ocr_failed_on_page_{page}")
 
 
+def legacy_visible_text_coverage(path, blocks):
+    native = command_text(["textutil", "-convert", "txt", "-stdout", str(path)])
+    # textutil emits raw Word field instructions beside the visible link labels.
+    visible = re.sub(r'\bHYPERLINK[ \t]+(?:"[^"\r\n]*"|\S+)', "", native, flags=re.I)
+    expected = Counter(re.findall(r"\w+", visible.casefold()))
+    extracted = Counter(re.findall(r"\w+", "\n".join(block["text"] for block in blocks).casefold()))
+    return sum((expected & extracted).values()) / sum(expected.values()) if expected else None
+
+
 def converted_word_blocks(path):
     converter = shutil.which("soffice")
     mac_converter = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
@@ -254,10 +263,8 @@ def converted_word_blocks(path):
         blocks, flags, tables = word_blocks(converted)
         if path.suffix.lower() == ".doc" and shutil.which("textutil"):
             try:
-                native = command_text(["textutil", "-convert", "txt", "-stdout", str(path)])
-                expected = Counter(re.findall(r"\w+", native.casefold()))
-                extracted = Counter(re.findall(r"\w+", "\n".join(block["text"] for block in blocks).casefold()))
-                if not expected or sum((expected & extracted).values()) / sum(expected.values()) < 0.95:
+                coverage = legacy_visible_text_coverage(path, blocks)
+                if coverage is None or coverage < 0.95:
                     flags.append("legacy_text_comparison_needs_review")
             except (OSError, UnicodeError, subprocess.SubprocessError):
                 flags.append("legacy_text_comparison_unavailable")

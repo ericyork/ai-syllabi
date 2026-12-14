@@ -10,27 +10,35 @@
 | `requirements.txt` and `.venv/` | Pinned Python dependencies and the local environment |
 | `intake-26Fall/` | Current semester drop folder, also accessible through the Desktop alias |
 | `data/` | Reserved for future v10 corpus files |
-| `reports/` | v10 outputs, starting with the semester course directory |
+| `cannonical<term>/` | Formatted course directory and the Markdown and JSON syllabus trees |
+| `reports/` | Run manifests and reports |
 | `work/` | Local staging and checkpoints |
 
 Task 1 uses XlsxWriter from the existing Python environment. The established document utilities for future extraction work are Poppler's `pdftotext` and `pdfinfo` and LibreOffice's `soffice`.
 
-## Task 1. Build the semester course directory
+## Task 1 Intake
 
 ```sh
 .venv/bin/python bin/semester-course-directory.py intake-26Fall
 ```
 
-This writes `reports/course-directory-Fall26.xlsx` from the semester's Course Offerings workbook. See the [Task 1 contract](docs/workflow.md#task-1-semester-course-directory) for the required columns, tab assignments, and verification. The revised Fall 2026 trial is `reports/course-directory-Fall26-all-sections.xlsx`.
+This writes `cannonicalF26/offeringsF26processed.xlsx` from the semester's Course Offerings workbook. See the [Task 1 contract](docs/workflow.md#task-1-intake) for the required columns, tab assignments, and verification.
 
-## Task 2. Extract syllabi
+## Task 2 Duplicate
 
 ```sh
-.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall \
-  --course-directory reports/course-directory-Fall26-all-sections.xlsx --clean-intake
+.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall
 ```
 
-The [Task 2 contract](docs/workflow.md#task-2-syllabus-extraction) describes the canonical copies, the course metadata, and the intake cleanup. The Fall 2026 copies live in `cannonicalF26/` and the run manifest is `reports/syllabus-extraction-F26.json`.
+The [Task 2 contract](docs/workflow.md#task-2-duplicate) describes the canonical copies, the course metadata, and the intake cleanup. The Fall 2026 copies live in `cannonicalF26/` and the run manifest is `reports/syllabus-extraction-F26.json`.
+
+## Task 3 Reconcile
+
+```sh
+.venv/bin/python -B bin/reconcile.py reports/syllabus-extraction-F26.json
+```
+
+This writes `reports/reconciliation-F26.json`. See the [Task 3 contract and review rules](docs/workflow.md#task-3-reconcile).
 
 ## Previous workflow
 

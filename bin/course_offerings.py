@@ -10,6 +10,7 @@ from xlsx_rows import workbook_rows
 
 UNIT_KEY = Path(__file__).with_name("owning-unit-abbreviations.json")
 OFFERINGS_NAME = re.compile(r"course[\s_.-]*offern?ings.*\.xlsx$", re.I)
+TERM_PREFIXES = {"Fall": "F", "Spring": "S", "Summer": "Su", "Winter": "W"}
 SOURCE_HEADERS = (
     ("owning academic unit",), ("course",), ("course section",),
     ("instructor - role 1", "instructor name", "instructor"), ("instructional format",),
@@ -66,6 +67,12 @@ def period_code(period):
         if season in {"fall", "spring", "summer", "winter"} and re.fullmatch(r"[0-9]{4}", year):
             return f"{season.title()}{year[-2:]}"
     raise ValueError(f"Unrecognized academic period {period!r}.")
+
+
+def course_directory_path(root, period):
+    year = period[-2:]
+    term = TERM_PREFIXES[period[:-2]] + year
+    return root / f"cannonical{term}" / f"offerings{term}processed.xlsx"
 
 
 def parse_section(values):

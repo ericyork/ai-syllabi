@@ -1,4 +1,4 @@
-"""Task 1: Build the course-section directory for a semester."""
+"""Task 1 Intake: Build the course-section directory for a semester."""
 
 import argparse
 from functools import cache
@@ -6,14 +6,13 @@ from pathlib import Path
 import re
 from string import ascii_uppercase
 from tempfile import NamedTemporaryFile
-from textwrap import wrap
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 import xlsxwriter
 from xlsxwriter.exceptions import XlsxWriterException
 
-from course_offerings import display_section, find_offerings, load_offerings, owning_unit_codes
+from course_offerings import course_directory_path, display_section, find_offerings, load_offerings, owning_unit_codes
 from xlsx_rows import workbook_rows
 
 
@@ -29,9 +28,10 @@ FORMAT_TABS = {
 TAB_NAMES = ("Undergraduate", EXPERIENTIAL_TAB, "Independent Study", "Labs", "Graduate")
 UNIT_BORDER = "#404040"
 COURSE_BORDER = "#A9B6C1"
+WINDOW_SIZE = (2400, 1500)
 COLUMNS = (
-    ("Owning Unit", 118), ("Course", 103), ("Section", 75),
-    ("Section Title", 306), ("Instructor", 180), ("Format", 131),
+    ("Unit", 68), ("Course", 103), ("Section", 75),
+    ("Section Title", 433), ("Instructor", 221), ("Format", 131),
     ("Delivery", 110), ("Meeting Type", 124), ("Meeting Pattern", 201),
     ("Semester", 106), ("Enrolled", 88),
 )
@@ -74,10 +74,10 @@ def add_sheet(workbook, name, sections):
     body = workbook.add_format(body_font)
 
     @cache
-    def cell_style(stripe, top, bottom, left, right):
+    def cell_style(stripe, top, bottom, left, right, bold):
         options = {
             **body_font, "bg_color": ("#FFFFFF", "#F2F2F2")[stripe],
-            "valign": "top", "text_wrap": True,
+            "valign": "top", "text_wrap": True, "bold": bold,
         }
         for side, color in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
             if color:
@@ -85,36 +85,41 @@ def add_sheet(workbook, name, sections):
                 options[f"{side}_color"] = color
         return workbook.add_format(options)
 
-    last_column = len(COLUMNS) - 1
-    sheet.write_row(0, 0, [label for label, _ in COLUMNS], header)
-    sheet.set_row(0, 34, workbook.add_format(header_font))
-    sheet.set_default_row(16)
-    sheet.freeze_panes(1, 3)
-    sheet.autofilter(0, 0, len(sections), last_column)
-    for column, (_, width) in enumerate(COLUMNS):
+    first_column = 1
+    last_column = len(COLUMNS)
+    sheet.write_row(0, first_column, [label for label, _ in COLUMNS], header)
+    sheet.write(0, last_column, COLUMNS[-1][0], workbook.add_format({
+        **header_font, "font_color": "white", "bold": True, "text_wrap": True,
+        "valign": "vcenter", "right": 1, "right_color": "#000000",
+    }))
+    sheet.set_row(0, 34)
+    sheet.set_default_row(20)
+    sheet.freeze_panes(1, 4)
+    sheet.set_column_pixels(0, 0, 11)
+    for column, (_, width) in enumerate(COLUMNS, first_column):
         sheet.set_column_pixels(column, column, width, body)
 
     stripe = 1
+    row_number = 1
     for index, section in enumerate(sections):
-        row_number = index + 1
         previous = sections[index - 1] if index else None
-        following = sections[row_number] if row_number < len(sections) else None
+        following = sections[index + 1] if index + 1 < len(sections) else None
         top = horizontal_border(section, previous)
         bottom = horizontal_border(section, following)
         if top:
             stripe = 1 - stripe
+        if top == UNIT_BORDER:
+            sheet.set_row(row_number, 10, body)
+            row_number += 1
 
         values = section[:-1]
-        for column, value in enumerate(values):
-            left = UNIT_BORDER if column == 0 else COURSE_BORDER
-            right = UNIT_BORDER if column == last_column else COURSE_BORDER
-            if sheet.write(row_number, column, value, cell_style(stripe, top, bottom, left, right)):
+        for column, value in enumerate(values, first_column):
+            left = UNIT_BORDER if column == first_column else None
+            right = "#000000" if column == last_column else None
+            if sheet.write(row_number, column, value, cell_style(stripe, top, bottom, left, right, column == 2)):
                 raise ValueError(f"{name} row {row_number + 1} exceeds Excel's cell limits.")
-        lines = max(
-            sum(max(1, len(wrap(line, width // 7 - 4))) for line in str(value).split("\n"))
-            for value, (_, width) in zip(values, COLUMNS)
-        )
-        sheet.set_row(row_number, min(405, lines * 15 + 5))
+        row_number += 1
+    sheet.autofilter(0, first_column, row_number - 1, last_column)
 
 
 def save_directory(output, sheets):
@@ -123,14 +128,15 @@ def save_directory(output, sheets):
         temporary = Path(handle.name)
     try:
         with xlsxwriter.Workbook(temporary, {"strings_to_formulas": False, "strings_to_urls": False}) as workbook:
+            workbook.set_size(*WINDOW_SIZE)
             for name, sections in sheets.items():
                 add_sheet(workbook, name, sections)
         actual_sheets = workbook_rows(temporary.read_bytes(), collapse_whitespace=False)
         headers = tuple(label for label, _ in COLUMNS)
-        columns = ascii_uppercase[:len(headers)]
+        columns = ascii_uppercase[1:1 + len(headers)]
         for actual, sections in zip(actual_sheets, sheets.values(), strict=True):
             expected = [headers, *(tuple(map(str, section[:-1])) for section in sections)]
-            read_back = [tuple(row.get(column, "") for column in columns) for row in actual]
+            read_back = [tuple(row.get(column, "") for column in columns) for row in actual if row.get("C")]
             if read_back != expected:
                 raise ValueError("The saved directory failed workbook read-back verification.")
         temporary.replace(output)
@@ -141,12 +147,12 @@ def save_directory(output, sheets):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Semester intake folder or exact Course Offerings XLSX path")
-    parser.add_argument("--output", type=Path, help="Override the default reports/course-directory-SemYY.xlsx")
+    parser.add_argument("--output", type=Path, help="Override the course directory path under cannonical<term>/")
     args = parser.parse_args()
     try:
         source = find_offerings(args.input)
         period, records, source_rows = load_offerings(source)
-        output = args.output or ROOT / "reports" / f"course-directory-{period}.xlsx"
+        output = args.output or course_directory_path(ROOT, period)
         if output.suffix.lower() != ".xlsx" or output.resolve() == source.resolve():
             raise ValueError("Output must be an XLSX path separate from the source workbook.")
         units, guesses = owning_unit_codes(records)

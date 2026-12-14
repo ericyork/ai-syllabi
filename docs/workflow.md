@@ -1,6 +1,6 @@
 # v10 workflow
 
-## Task 1. Semester course directory
+## Task 1 Intake
 
 Run this task from the repository root at the start of semester processing.
 
@@ -14,21 +14,20 @@ Run this task from the repository root at the start of semester processing.
 4. Route every unique section to exactly one tab. Graduate in Academic Level takes priority and goes to **Graduate**.
 5. Route undergraduate sections by Instructional Format first. Independent Study goes to **Independent Study**, Lab and Laboratory to **Labs**, and Experiential and Internship to **Experiential and Internship**. Route any other undergraduate section with Meeting Type Arranged to **Experiential and Internship**. Remaining undergraduate sections go to **Undergraduate**.
 6. Display the owning unit abbreviation from `bin/owning-unit-abbreviations.json`. For a new label, infer a code from the label or its course subjects and print it for confirmation. Show Standard Meeting Pattern as `Standard` in Meeting Type. Join multiple Meeting Pattern lines with ` · ` and omit blank lines. Keep section IDs as text and enrollments as numbers.
-7. Sort each tab by the displayed owning unit, course code, then section. Add a filter and sort menu to every column. Use the edited Fall 2026 Undergraduate layout for every tab, including its column names and widths, 12-point Inter headers on gray, and 12-point Calibri body text. Alternate white and light gray (`#F2F2F2`) by course block. Draw a thin dark gray (`#404040`) outline around each owning-unit group and use the lighter course borders and vertical column dividers inside the outline. When a course spans tabs, group its sections within each tab.
-8. Save the resulting workbook as `reports/course-directory-SemYY.xlsx`, or use `--output` to choose a path. Read back the saved rows and verify them before replacing the destination. A rerun rebuilds the directory from the offerings workbook.
+7. Sort each tab by the displayed owning unit, course code, then section. Add a filter and sort menu to every column. Use the edited Fall 2026 Undergraduate layout for every tab, including its column names and widths, 12-point Inter headers on gray, and 12-point Calibri body text. Alternate white and light gray (`#F2F2F2`) by course block. Use a narrow blank column A and bold course codes. Use fixed Excel row height 20 for data rows and height 10 for the separator before each owning-unit group. Save an opening window of 2400 × 1500 pixels. Frame units with dark horizontal and left edges and the black right edge from the edited sample. Use lighter horizontal course dividers inside each unit. When a course spans tabs, group its sections within each tab.
+8. Save the resulting workbook as `cannonical<term>/offerings<term>processed.xlsx`, or use `--output` to choose a path. Read back the saved rows and verify them before replacing the destination. A rerun rebuilds the directory from the offerings workbook.
 
-The revised Fall 2026 directory contains all 3,399 distinct source sections across **Undergraduate** (1,743), **Experiential and Internship** (238), **Independent Study** (188), **Labs** (544), and **Graduate** (686). See `reports/course-directory-Fall26-all-sections.xlsx` for the formatted trial. The latest user-edited style reference is saved locally at `work/archive/course-directory-Fall26-unit-border-reference-2026-12-13.xlsx`.
+The revised Fall 2026 directory contains all 3,399 distinct source sections across **Undergraduate** (1,743), **Experiential and Internship** (238), **Independent Study** (188), **Labs** (544), and **Graduate** (686). See `cannonicalF26/offeringsF26processed.xlsx` for the formatted trial. The latest user-edited style reference is saved locally at `work/archive/course-directory-Fall26-spacing-reference-2026-12-14.xlsx`.
 
-## Task 2. Syllabus extraction
+## Task 2 Duplicate
 
 ```sh
-.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall \
-  --course-directory reports/course-directory-Fall26-all-sections.xlsx --clean-intake
+.venv/bin/python -B bin/syllabus-extraction.py intake-26Fall
 ```
 
 1. Read the semester intake, its top-level Course Offerings workbook, and its Task 1 course directory. The original offerings supply the roster rows for matching. Use the Task 1 column labels and check both workbooks for agreement on section IDs. Use `--semester` if the intake name does not encode its term. Local output directories follow the requested spelling and season prefixes, for example `cannonicalF26`, `cannonicalS27`, `cannonicalSu27`, and `cannonicalW27`.
 2. Expand each ZIP into a folder beside it named for the archive stem. Verify all extracted files before discarding a ZIP in `--clean-intake` mode. Unsafe archives and conflicting destinations are listed for review. Preserve the extraction provenance under `work/syllabus-extraction/`.
-3. Inventory the folders and files. Keep the top-level Course Offerings workbook for Task 1. In `--clean-intake` mode, move other spreadsheets and images to `work/archive/excluded-<term>/` with their intake paths. Record unsupported files and skip filesystem metadata. Process `.doc`, then `.pdf`, then `.docx` and the remaining supported Word formats.
+3. Inventory the folders and files. Keep the top-level Course Offerings workbook for Task 1. Leave spreadsheets and images at their intake paths and ignore them for Markdown and JSON generation. Record unsupported files and skip filesystem metadata. Process `.doc`, then `.pdf`, then `.docx` and the remaining supported Word formats.
 4. Read each document into its own source-located sections. Keep explicit Word headings and the underlying paragraph text, including header, footer, note, and text-box parts. Render simple Word tables with marked headers in Markdown. Keep recoverable Word tables and PDF table geometry in JSON. Keep PDF pages as source-ordered text, and run Tesseract on blank or sparse pages. Save recoverable hyperlink destinations with the relevant text or page.
 5. Populate all course directory metadata keys from syllabus identifiers, section and instructor wording, filenames, folder clues, and Course Offerings matches. The Workday Course Offerings workbook is authoritative for matched courses, sections, instructors, and titles. When a stated section lists a different instructor in Workday and exactly one roster section for that course matches the syllabus instructor, record the Workday section and preserve the stated section in source evidence. Record **All sections** and attach the offered section rows when the filename or syllabus explicitly gives that scope. Leave Section null when the remaining rows are only possible matches. Keep confirmed sections for partially matched syllabi and list the unconfirmed courses or sections separately. Assign the intake semester to every copy and retain the source's own term wording as evidence. Any syllabus that explicitly covers a 5000-level or higher course goes into a `grad/` folder at the source file's level, including shared undergraduate and graduate syllabi. Prefer the course designator for syllabus identity. Preserve references to former course numbers and prerequisites as source evidence and omit them from unmatched-course counts. Persist user-confirmed course identities by source SHA-256 in syllabus-decisions.json. Keep confirmed course designations outside the offerings separate from matched Workday rows. Future reports should include a list of confirmed syllabus courses absent from Workday. An explicit coverage match can record the offered section while preserving the syllabus designation. Build Workday coverage reports from confirmed roster rows.
 6. Hash the intake syllabi and keep one canonical Markdown–JSON pair and one manifest source path per SHA-256. Prefer a source folder consistent with the course or owning unit when selecting the first pair, and reuse a previously selected source when possible. Keep matching paths under `cannonical<term>/markdown/` and `cannonical<term>/json/`. Replace the source extension with `.md` or `.json`. For colliding stems, retain the source extension before the new one. Markdown starts with YAML metadata. JSON includes source identity and SHA-256, academic level, metadata and its evidence, section heading and text, source blocks, tables, and review flags.
@@ -37,9 +36,34 @@ The revised Fall 2026 directory contains all 3,399 distinct source sections acro
 
 Task 2 uses the existing Python environment, Poppler, and LibreOffice. Tesseract with English language data supports PDF OCR. On macOS a plain-text fallback is available for legacy `.doc` when headless LibreOffice fails. Its results are flagged for review.
 
-The Fall 2026 run verified 496 canonical pairs from 546 intake files. Seven ancillary workbooks are in `work/archive/excluded-F26/`. There were no ZIPs in the intake at the start of processing. LibreOffice converted both legacy Word files. An independent text comparison excluding raw hyperlink field instructions recovered over 98% of the source tokens in each conversion, and the structured copies retained 47 link records across those two files. Older untracked output variants are archived at `work/archive/canonical-variants-F26/`.
+The Fall 2026 run verified 496 canonical pairs from 546 intake files. Seven ancillary workbooks are kept at their original intake paths. There were no ZIPs in the intake at the start of processing. LibreOffice converted both legacy Word files. An independent text comparison excluding raw hyperlink field instructions recovered over 98% of the source tokens in each conversion, and the structured copies retained 47 link records across those two files. Older untracked output variants are archived at `work/archive/canonical-variants-F26/`.
 
 The Fall 2026 metadata pass reconciled all 3,399 section IDs between Course Offerings and the Task 1 directory. The unmatched-course review is complete. The eligible set has 27 section-unknown flags. Workday resolved the four stated Section 01 Music entries for Christensen to sections 02, 05, 02, and 02 for MUSIC 1190F, 2190F, 3190F, and 4190F, respectively. The original wording remains in the syllabus copies. The BIOL/GEN 3130 Section 3 syllabus is a BOR version and is outside review and statistics.
+
+The user accepted the Fall 2026 extraction as saved. Keep PDF table geometry, page text, and OCR supplements where recovered. Routine layout and sparse-page notes are retained as accepted extraction flags in JSON. The two converted legacy Word files were verified against 99.71% and 98.65% of visible source tokens after excluding raw hyperlink instructions. The manifest has zero open extraction flags.
+
+## Task 3 Reconcile
+
+The initial implementation reads the verified Task 2 manifest, canonical JSON, and semester Workday Course Offerings. Run it after regenerating the metadata when roster inputs or review decisions change.
+
+```sh
+.venv/bin/python -B bin/reconcile.py reports/syllabus-extraction-F26.json
+```
+
+The command verifies the source hashes and confirmed Workday rows. It writes `reports/reconciliation-F26.json` with source links for matched sections, confirmed syllabus codes outside Workday, accepted section unknowns, and open review items. Reconcile reads extracted syllabus evidence and writes the reconciliation report.
+
+### Review ruleset v1
+
+| Rule | Evidence and outcome |
+| --- | --- |
+| One distinct syllabus | Use one canonical source per content hash. Omit Board of Regents versions from review, coverage, and syllabus statistics. |
+| Course identity | Use the course designator before incidental mentions. Keep the syllabus wording and former course numbers in source evidence. |
+| Workday authority | Use confirmed Workday rows for coverage. Keep a source designation and its confirmed Workday equivalent as separate facts. Use the intake semester. |
+| Section scope | Use all offered sections when the source explicitly says all. Keep accepted unknown sections as unknown and retain any confirmed matches elsewhere in the same syllabus. |
+| Off-roster codes | List user-confirmed syllabus codes absent from Workday separately and show any explicit Workday equivalents. |
+| Reusable decisions | Record one-off confirmations in `bin/syllabus-decisions.json` by source SHA-256. Promote recurring decisions into general rules when the evidence supports them, and increment the ruleset version when applying a changed rule. |
+
+The Fall 2026 trial verifies 702 distinct Workday section matches from 456 reporting-eligible syllabi, with 18 confirmed syllabus codes outside Workday and 27 accepted section unknowns. The review list is empty.
 
 ## Contract for future tasks
 

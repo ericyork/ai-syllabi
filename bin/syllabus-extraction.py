@@ -1,4 +1,4 @@
-"""Task 2: Build mirrored canonical Markdown and JSON copies of semester syllabi."""
+"""Task 2 Duplicate: Build mirrored canonical Markdown and JSON copies of semester syllabi."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -11,13 +11,14 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 import unicodedata
 from zipfile import ZipFile
 
-from course_offerings import OFFERINGS_NAME, UNIT_KEY, find_offerings
-from syllabus_formats import MAX_MEMBER_BYTES, extract
+from course_offerings import OFFERINGS_NAME, TERM_PREFIXES, UNIT_KEY, course_directory_path, find_offerings
+from syllabus_formats import MAX_MEMBER_BYTES, extract, legacy_visible_text_coverage
 from syllabus_metadata import CourseDirectory, opening_lines
 
 
@@ -30,11 +31,15 @@ EXCLUDED = {".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".csv", ".tsv", ".numbers
             ".webp", ".bmp", ".ico", ".eps", ".avif", ".jfif", ".psd"}
 TERM_NAMES = {"f": "Fall", "fall": "Fall", "s": "Spring", "spring": "Spring",
               "su": "Summer", "summer": "Summer", "w": "Winter", "winter": "Winter"}
-TERM_PREFIXES = {"Fall": "F", "Spring": "S", "Summer": "Su", "Winter": "W"}
 REGENTS_LABEL = re.compile(r"(?<![A-Za-z0-9])(?:board[\s_.-]*of[\s_.-]*regents(?![A-Za-z0-9])|"
                            r"bor(?=$|[^A-Za-z]|syll))", re.I)
 REGENTS_TITLE = re.compile(r"\b(?:syllabus|template)\b", re.I)
 PUBLIC_TITLE = re.compile(r"^\s*(?:public|short(?:[ -]form)?)\s+syllabus\b", re.I)
+ACCEPTED_EXTRACTION_FLAGS = {
+    "verify_word_layout_and_nontext_content", "verify_word_conversion", "verify_pdf_reading_order",
+    "pdf_table_outlying_cells_review", "verify_pdf_table_continuation",
+    "page_with_sparse_text_check_for_ocr", "page_without_text_check_for_ocr",
+}
 
 
 def semester_code(intake, explicit):
@@ -327,21 +332,34 @@ def is_board_of_regents(source, blocks):
     )
 
 
-def apply_document_policy(doc, source, blocks):
+def apply_document_policy(doc, source, blocks, original):
     bor = is_board_of_regents(source, blocks)
     doc["syllabus_type"] = "board_of_regents" if bor else "standard"
     doc["include_in_statistics"] = not bor
     extraction_flags = doc.pop("extraction_flags", doc["review_flags"])
+    doc["extraction_flags"] = extraction_flags
+    accepted = ACCEPTED_EXTRACTION_FLAGS.copy()
+    if original.suffix.lower() == ".doc" and "verify_word_conversion" in extraction_flags and shutil.which("textutil"):
+        try:
+            coverage = legacy_visible_text_coverage(original, blocks)
+        except (OSError, UnicodeError, subprocess.SubprocessError):
+            coverage = None
+        if coverage is not None:
+            doc["legacy_word_verification"] = {"method": "textutil visible-token comparison excluding hyperlink instructions",
+                                               "source_token_coverage": round(coverage, 4),
+                                               "status": "verified" if coverage >= 0.95 else "needs_review"}
+            if coverage >= 0.95:
+                accepted.update({"legacy_text_comparison_needs_review", "legacy_text_comparison_unavailable"})
     if bor:
         evidence = doc["metadata_evidence"]
         for key in ("directory_candidates", "unmatched_courses", "unmatched_sections",
                     "sections_unconfirmed_for", "section_instructor_conflicts"):
             evidence.pop(key, None)
         evidence["issues"] = []
-        doc["extraction_flags"] = extraction_flags
         doc["review_flags"] = []
     else:
-        doc["review_flags"] = extraction_flags
+        doc["review_flags"] = [flag for flag in extraction_flags if flag not in accepted]
+        doc["accepted_extraction_flags"] = [flag for flag in extraction_flags if flag in accepted]
     return doc
 
 
@@ -360,17 +378,17 @@ def extract_file(path, intake, directory, origin, decision=None):
              "format": path.suffix.lower(), "sha256": before, "box_reference": None, **origin},
             "metadata": metadata, "metadata_evidence": evidence, "academic_level": level,
             "review_flags": flags, "sections": document_sections(blocks), "tables": tables}
-    return apply_document_policy(doc, source, blocks)
+    return apply_document_policy(doc, source, blocks, path)
 
 
-def reuse_metadata(output, old, source, directory, decision=None):
+def reuse_metadata(output, old, source, directory, original, decision=None):
     doc = json.loads((output / old["outputs"]["json"]["path"]).read_bytes())
     if doc["source"]["path"] != source.as_posix() or doc["source"]["sha256"] != old["source"]["sha256"]:
         raise ValueError("Saved source identity differs from the manifest.")
     blocks = [block for section in doc["sections"] for block in section["blocks"]]
     metadata, evidence, level = directory.identify(source, blocks, decision)
     doc.update({"metadata": metadata, "metadata_evidence": evidence, "academic_level": level})
-    return apply_document_policy(doc, source, blocks)
+    return apply_document_policy(doc, source, blocks, original)
 
 
 def paired_paths(source, graduate, duplicate):
@@ -461,14 +479,6 @@ def retire_duplicate_pair(output, item, keeper):
         path.unlink()
 
 
-def select_directory(semester, explicit):
-    if explicit:
-        return explicit.resolve()
-    stem = ROOT / "reports" / f"course-directory-{semester}"
-    full = stem.with_name(stem.name + "-all-sections.xlsx")
-    return full if full.is_file() else stem.with_suffix(".xlsx")
-
-
 def inventory(paths, intake, archive_results):
     zip_paths = {entry["path"] for entry in archive_results}
     for path in paths:
@@ -491,28 +501,6 @@ def inventory(paths, intake, archive_results):
         yield {"path": rel, "status": status, "format": suffix}
 
 
-def move_excluded(intake, entries, destination):
-    for entry in entries:
-        if entry["status"] != "excluded":
-            continue
-        source = intake / entry["path"]
-        target = destination / entry["path"]
-        try:
-            if target.exists() or target.is_symlink():
-                raise FileExistsError(target)
-            fingerprint = digest(source)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            source.rename(target)
-            if digest(target) != fingerprint:
-                if not source.exists():
-                    target.rename(source)
-                raise OSError("Excluded-file archive read-back differs.")
-            entry.update({"status": "archived_excluded", "archived_to": str(target.relative_to(ROOT)),
-                          "sha256": fingerprint})
-        except OSError as error:
-            entry.update({"status": "unresolved", "reason": str(error)})
-
-
 def run(args):
     path = args.intake
     if not path.exists() and path.name in {"intake-26Fall", "intake-26F"}:
@@ -521,7 +509,7 @@ def run(args):
     if not intake.is_dir():
         raise ValueError("Task 2 requires a semester intake folder.")
     code, semester = semester_code(intake, args.semester)
-    workbook = select_directory(semester, args.course_directory)
+    workbook = args.course_directory.resolve() if args.course_directory else course_directory_path(ROOT, semester)
     offerings = find_offerings(intake)
     course_directory = CourseDirectory(workbook, semester, offerings)
     output = ROOT / f"cannonical{code}"
@@ -540,8 +528,6 @@ def run(args):
         origins = archive_origins(log)
         directories, paths = tree(intake)
         entries = list(inventory(paths, intake, archives))
-        if args.clean_intake:
-            move_excluded(intake, entries, ROOT / "work" / "archive" / f"excluded-{code}")
         previous = json.loads(report.read_bytes()) if report.is_file() else {}
         prior = {item["source"]["path"]: item for item in previous.get("documents", [])}
         source_files = sorted((intake / item["path"] for item in entries if item["status"] == "syllabus"),
@@ -572,7 +558,8 @@ def run(args):
                     if args.metadata_only:
                         if not verified:
                             raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
-                        return old, reuse_metadata(output, old, Path(rel), course_directory, decisions.get(fingerprints[path]))
+                        return old, reuse_metadata(output, old, Path(rel), course_directory, path,
+                                                   decisions.get(fingerprints[path]))
                     if verified:
                         return old | {"status": "already_present"}, None
                     return old, extract_file(path, intake, course_directory, origins.get(rel, {}), decisions.get(fingerprints[path]))
@@ -659,7 +646,7 @@ def main():
     parser.add_argument("--semester", help="Override the semester inferred from the intake folder name.")
     parser.add_argument("--course-directory", type=Path, help="Path to the semester's Task 1 workbook.")
     parser.add_argument("--clean-intake", action="store_true",
-                        help="Discard verified ZIPs and move excluded spreadsheets and images to the local archive.")
+                        help="Discard ZIP archives after verified unpacking.")
     rerun = parser.add_mutually_exclusive_group()
     rerun.add_argument("--refresh", action="store_true", help="Re-extract previously verified pairs.")
     rerun.add_argument("--metadata-only", action="store_true", help="Update metadata from verified source-located text.")

@@ -9,7 +9,6 @@ from xlsx_rows import workbook_rows
 
 HEADERS = ("Owning Unit", "Course", "Section", "Section Title", "Instructor", "Format",
            "Delivery", "Meeting Type", "Meeting Pattern", "Semester", "Enrolled")
-COLUMNS = "ABCDEFGHIJK"
 ALIASES = {"BIOLOGY": "BIOL", "MUS": "MUSIC", "PMAT": "MATH", "M": "MATH", "USLS": "US LS", "I E": "IE"}
 EXTRA_SUBJECTS = {"IE", "WFCE", "ENT", "BCB", "NREM", "PERF"}
 COURSE_LABEL = re.compile(r"^course\s*(?:designat\w*|code|number|id|prefix and number)?\s*[:–—-]\s*", re.I)
@@ -86,10 +85,13 @@ class CourseDirectory:
     def __init__(self, workbook, semester, offerings):
         directory_keys = set()
         for tab in workbook_rows(workbook.read_bytes(), collapse_whitespace=False):
-            if not tab or tuple(tab[0].get(col) for col in COLUMNS) != HEADERS:
+            columns = {label: col for col, label in tab[0].items()} if tab else {}
+            if "Unit" in columns:
+                columns["Owning Unit"] = columns["Unit"]
+            if any(field not in columns for field in HEADERS):
                 raise ValueError(f"Expected Task 1 columns in {workbook}.")
             for source in tab[1:]:
-                row = {field: source.get(col) or None for field, col in zip(HEADERS, COLUMNS)}
+                row = {field: source.get(columns[field]) or None for field in HEADERS}
                 if not row["Course"]:
                     continue
                 if row["Semester"] != semester or not row["Section"]:
