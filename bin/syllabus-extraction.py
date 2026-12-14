@@ -22,6 +22,7 @@ from syllabus_metadata import CourseDirectory, opening_lines
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DECISIONS = Path(__file__).with_name("syllabus-decisions.json")
 FORMATS = {ext: order for order, ext in enumerate(
     (".doc", ".pdf", ".docx", ".dotx", ".docm", ".dotm", ".dot", ".rtf", ".odt"))}
 EXCLUDED = {".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".csv", ".tsv", ".numbers",
@@ -344,7 +345,7 @@ def apply_document_policy(doc, source, blocks):
     return doc
 
 
-def extract_file(path, intake, directory, origin):
+def extract_file(path, intake, directory, origin, decision=None):
     source = path.relative_to(intake)
     before = digest(path)
     if origin and origin.get("archive_member_sha256") != before:
@@ -354,7 +355,7 @@ def extract_file(path, intake, directory, origin):
         raise OSError("Source changed during extraction.")
     if not any(body_text(block).strip() for block in blocks):
         raise ValueError("No readable text was recovered.")
-    metadata, evidence, level = directory.identify(source, blocks)
+    metadata, evidence, level = directory.identify(source, blocks, decision)
     doc = {"schema_version": 1, "source": {"path": source.as_posix(), "filename": path.name,
              "format": path.suffix.lower(), "sha256": before, "box_reference": None, **origin},
             "metadata": metadata, "metadata_evidence": evidence, "academic_level": level,
@@ -362,12 +363,12 @@ def extract_file(path, intake, directory, origin):
     return apply_document_policy(doc, source, blocks)
 
 
-def reuse_metadata(output, old, source, directory):
+def reuse_metadata(output, old, source, directory, decision=None):
     doc = json.loads((output / old["outputs"]["json"]["path"]).read_bytes())
     if doc["source"]["path"] != source.as_posix() or doc["source"]["sha256"] != old["source"]["sha256"]:
         raise ValueError("Saved source identity differs from the manifest.")
     blocks = [block for section in doc["sections"] for block in section["blocks"]]
-    metadata, evidence, level = directory.identify(source, blocks)
+    metadata, evidence, level = directory.identify(source, blocks, decision)
     doc.update({"metadata": metadata, "metadata_evidence": evidence, "academic_level": level})
     return apply_document_policy(doc, source, blocks)
 
@@ -528,7 +529,8 @@ def run(args):
     report = ROOT / "reports" / f"syllabus-extraction-{code}.json"
     modules = [Path(__file__).with_name(name) for name in ("syllabus_formats.py", "syllabus_metadata.py",
                                                           "pdf_tables.py", "course_offerings.py", "xlsx_rows.py")]
-    recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), *modules, UNIT_KEY, workbook, offerings])).hexdigest()
+    decisions = json.loads(DECISIONS.read_bytes())
+    recipe = sha256(b"".join(path.read_bytes() for path in [Path(__file__), *modules, UNIT_KEY, DECISIONS, workbook, offerings])).hexdigest()
     with run_lock(work):
         journal = work / "archives.json"
         if args.metadata_only:
@@ -570,10 +572,10 @@ def run(args):
                     if args.metadata_only:
                         if not verified:
                             raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
-                        return old, reuse_metadata(output, old, Path(rel), course_directory)
+                        return old, reuse_metadata(output, old, Path(rel), course_directory, decisions.get(fingerprints[path]))
                     if verified:
                         return old | {"status": "already_present"}, None
-                    return old, extract_file(path, intake, course_directory, origins.get(rel, {}))
+                    return old, extract_file(path, intake, course_directory, origins.get(rel, {}), decisions.get(fingerprints[path]))
                 except Exception as error:
                     return {"source": old.get("source", {"path": rel}), "status": "unresolved",
                             "reason": f"{type(error).__name__}: {error}", "outputs": old.get("outputs", {})}, None

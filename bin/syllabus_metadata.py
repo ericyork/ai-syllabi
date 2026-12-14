@@ -172,7 +172,7 @@ class CourseDirectory:
             return filename_codes, "syllabus_title_matches_offerings"
         return text_codes, None
 
-    def identify(self, path, blocks):
+    def identify(self, path, blocks, decision=None):
         lines = opening_lines(blocks)
         filename = path.stem
         math_context = any("math" in part.casefold() for part in path.parts)
@@ -256,6 +256,11 @@ class CourseDirectory:
                 courses = distinct([*text_codes, *filename_codes])
             elif len(text_codes) == 1 and re.search(r"\d{4}[A-Z]{0,2}\s*[/–—-]\s*\d{4}", filename, re.I):
                 courses = filename_codes
+
+        if decision:
+            courses = decision["courses_covered"]
+            resolution = "user_confirmed"
+            issues = [issue for issue in issues if issue != "course_clues_disagree"]
 
         all_sections = [{"method": "syllabus", "text": line, "location": locator}
                         for line, locator in lines if SYLLABUS_SCOPE.match(line) and
@@ -349,7 +354,7 @@ class CourseDirectory:
 
         if not courses:
             issues.append("course_unresolved")
-        if unmatched_courses:
+        if unmatched_courses and not decision:
             issues.append("course_not_in_directory")
         if unmatched_sections:
             issues.append("section_clues_not_in_directory")
@@ -388,7 +393,8 @@ class CourseDirectory:
                           "syllabus_instructor": distinct(instructor_lines), "syllabus_title": distinct(title_lines),
                           "semester_clues": term_clues, "semester_source": "intake",
                           "course_resolution": resolution, "all_sections_evidence": all_sections,
-                          "directory_matches": confirmed, "unmatched_courses": unmatched_courses,
+                          "directory_matches": confirmed, "unmatched_courses": unmatched_courses if not decision else [],
+                          **({"user_decision": decision, "confirmed_outside_offerings": unmatched_courses} if decision else {}),
                           "unmatched_sections": unmatched_sections, "sections_unconfirmed_for": distinct(unconfirmed),
                           "section_instructor_conflicts": instructor_conflicts, "section_resolutions": section_resolutions,
                           "directory_candidates": [f'{row["Course"]}-{row["Section"]}' for row in possible],
