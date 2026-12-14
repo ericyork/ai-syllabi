@@ -299,9 +299,10 @@ class CourseDirectory:
                                 instructor_lines and stated["Instructor"] and
                                 not matches_instructor(stated, names, True) and
                                 (alternatives := [row for row in candidates if matches_instructor(row, names, True)])):
-                            if not syllabus_sections and len(alternatives) == 1:
+                            if len(alternatives) == 1:
                                 confirmed.extend(alternatives)
-                                section_resolutions.append({"course": course, "filename_section": stated["Section"],
+                                section_resolutions.append({"course": course, "stated_section": stated["Section"],
+                                                            "stated_section_instructor": stated["Instructor"],
                                                             "matched_section": alternatives[0]["Section"],
                                                             "method": "syllabus_instructor_matches_offerings"})
                             else:
@@ -361,10 +362,9 @@ class CourseDirectory:
                 metadata[field] = values[0]
         if len(confirmed) != 1 or possible or all_sections or unmatched_sections or instructor_conflicts:
             metadata["Enrolled"] = None
-        if instructor_lines:
-            metadata["Instructor"] = one_or_many(distinct(instructor_lines))
-        if title_lines:
-            metadata["Section Title"] = one_or_many(distinct(title_lines))
+        for field, observed in (("Instructor", instructor_lines), ("Section Title", title_lines)):
+            if metadata[field] is None and not any(row[field] for row in confirmed):
+                metadata[field] = one_or_many(distinct(observed))
         if not metadata["Section Title"] and courses:
             titles = distinct(row["Section Title"] for course in courses for row in self.rows.get(course, []))
             if len(titles) == 1:

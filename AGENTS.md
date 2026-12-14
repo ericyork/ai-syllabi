@@ -40,6 +40,7 @@ Compare policies with versioned templates, identify candidates for shared wordin
 - Scan the entire extracted syllabus for policy evidence, including tables, text boxes, headers, footers, footnotes, and endnotes. Validate detection before reporting policy counts. Keep indirect language, source gaps, and unfetched external references visible.
 - Compute coverage using distinct matched course codes and distinct roster course codes. Attribute coverage to the roster's owning units, including units with zero captures. Group the roster by each course code's own level. List units alphabetically by abbreviation and include a subtotal for each level. Keep ambiguous matches and distinguish file counts from course counts.
 - Report undergraduate before graduate. Classify a syllabus as graduate when it explicitly covers a course numbered 5000 or above, including a shared 4000/5000 syllabus. Count each distinct syllabus once and leave uncertain levels unclassified. Fall 2026 graduate syllabi are exempt from the LAS template and AI-policy requirements and still need full extraction.
+- Use the Workday Course Offerings report as the authority for confirmed course and section metadata in reports. Preserve conflicting syllabus wording as source evidence. Use confirmed roster matches for coverage and leave uncertain sections open.
 
 ## Project continuity
 
