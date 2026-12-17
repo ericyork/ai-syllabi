@@ -197,14 +197,22 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
         totals[level].add(section.course)
 
     sorted_units = sorted(by_unit, key=str.casefold)
-    units_not_reporting = []
+    department_codes = {code for name, code in units.items() if name.endswith(" Department")}
+    departments, programs, partial = [], [], []
     for unit in sorted_units:
         undergraduate, graduate = by_unit[unit]
         courses = undergraduate | graduate
-        if 100 * len(courses & covered) < 5 * len(courses):
-            units_not_reporting.append(unit)
+        count = len(courses & covered)
+        if 100 * count < 5 * len(courses):
+            group = departments if unit in department_codes else programs
+            group.append(unit)
+            if count:
+                partial.append(f"{unit} ({count:,} of {len(courses):,}, {count / len(courses):.1%})")
 
-    reporting_list = ", ".join(units_not_reporting) or "None"
+    threshold = ("“Not reporting” means fewer than 5% of the unit’s distinct Workday courses have coverage "
+                 "across undergraduate and graduate levels combined.")
+    if partial:
+        threshold += f" Units with partial coverage include {', '.join(partial)}."
 
     def coverage(courses):
         return f"{len(courses & covered):,} of {len(courses):,}" if courses else "—"
@@ -240,7 +248,9 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
              "Each Workday course and section combination counts once.",
              f"- **Course coverage: {ratio(len(covered), len(totals[0] | totals[1]))}.** "
              "Each Workday course code counts once when at least one of its sections is covered.",
-             f"- **Units not reporting:** {reporting_list}",
+             f"- **Departments not reporting:** {', '.join(departments) or 'None'}",
+             f"- **Programs not reporting:** {', '.join(programs) or 'None'}",
+             "", threshold,
              "", "## Workday coverage", "",
              "| Owning unit | Undergraduate courses | Graduate courses |", "| --- | ---: | ---: |"]
     if directed:
