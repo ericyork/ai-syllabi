@@ -1,25 +1,22 @@
 # v10 handoff
 
-Updated December 14, 2026.
-
-The checkout is on `refactor/incremental-pipeline`, based on the verified v10 merge into `main` at `7f11bea`. The verified pre-v10 Git bundle is at `work/archive/pre-v10-57aefd5.bundle`.
+Updated December 17, 2026.
 
 ## Resume here
 
-The latest Fall 2026 batch is `dec-14-26_2-32pm`. Task 2 added 324 verified Markdown–JSON pairs from `intake-26Fall/Engl Syllabi - E. York.zip` and reused the 496 previous pairs. The archive and the two non-syllabus log files remain in intake. The Workday workbook was unchanged and Task 1 reverified all 3,399 sections, so the existing formatted offerings workbook was reused.
+Resume on `refactor/incremental-pipeline`, which tracks `origin/refactor/incremental-pipeline`. The branch contains the current extraction, workbook, reporting, and review changes, including `bin/output_archive.py`, `bin/table_headings.py`, and `bin/xlsx_layout.py`.
 
-Review of the English batch is complete. The verified `dec-14-26_3-20pm` run has zero open items, 27 accepted section unknowns, and 1,040 confirmed Workday sections across 493 distinct courses from 780 reporting-eligible syllabi. The 13 reviewed copies preserve their source sections and tables. Two pages flagged for missing text were verified blank in the original ZIP members.
+The latest verified Fall 2026 run is `dec-15-26_10-53am`. It has **891 verified syllabus pairs**, **851 reporting-eligible syllabi**, **1,656 covered Workday sections across 580 courses**, and **zero unresolved syllabi, unknown sections, or open reconciliation items**. Two unsupported intake files are English-batch `.log` files. The December 17 timestamp check found no new or changed intake files since this run.
 
-For the next batch, run `node bin/update-semester.mjs intake-26Fall`. The command discovers the latest manifests. The verified `dec-14-26_3-53pm` run reused all 820 pairs from the same roster, and its coverage is saved in `reports/coursesF26reconciled_dec-14-26_3-53pm.md` and `cannonicalF26/dataF26reconciled_dec-14-26_3-53pm.xlsx`. See [the incremental update contract](docs/workflow.md#incremental-semester-update).
+- [Coverage report](cannonicalF26/coursesF26reconciled_dec-15-26_10-53am.md)
+- [Reconciliation workbook](cannonicalF26/dataF26reconciled_dec-15-26_10-53am.xlsx)
+- [Offerings directory](cannonicalF26/offeringsF26processed_dec-15-26_10-00am.xlsx)
+- [Extraction manifest](reports/syllabus-extraction-F26_dec-15-26_10-53am.json) and [reconciliation JSON](reports/reconciliation-F26_dec-15-26_10-53am.json)
 
-The [efficiency proposal and results](CONTEXT.md#efficiency-work) record the measured bottlenecks, shared roster and evidence design, and verified December 14 replay.
+The report links off-roster codes to original intake files and canonical Markdown. Eleven of the 28 off-roster codes have a Workday equivalent that already counts under the roster code. The remaining 17 codes are on **Cancelled** as 20 syllabus section rows. Cancellation is recorded per user direction. These rows show **Copied? = Yes** and bold numeric zero enrollment. Some fields were inferred from the syllabus and roster conventions. The four Workday tabs show **Courses**, **Experiential**, **Labs**, and **Graduate**. Lecture-linked undergraduate discussion sections appear in **Labs** with their documented coverage basis.
 
-The initial Fall 2026 unmatched-course review is complete. The baseline manifest at `reports/syllabus-extraction-F26.json` records 496 verified canonical pairs and 27 eligible cases with section unknowns. The user confirmed the decisions in `bin/syllabus-decisions.json` and accepted the initial extraction as saved, including both legacy Word comparisons. Use Workday Course Offerings as the authority for coverage and keep the extracted syllabus wording intact. Omit Board of Regents copies from review and statistics. See [the Task 2 contract](docs/workflow.md#task-2-duplicate).
+For a new Fall 2026 batch, run `node bin/update-semester.mjs intake-26Fall`. The command discovers the latest manifests and retains the older workbooks and reports in the semester's `archived-workbooks/` and `archived-reports/` folders. Use [docs/workflow.md](docs/workflow.md) for the operation contracts and [CONTEXT.md](CONTEXT.md) for decisions and project scope. Human syllabus decisions are keyed by source hash in `bin/syllabus-decisions.json`.
 
-The verified Fall 2026 directory is `cannonicalF26/offeringsF26processed.xlsx`. It contains all 3,399 unique sections across five tabs. The five tabs use the latest widths, gutter column, half-height unit separators, and revised borders. The current copy preserves the two title edits from the user workbook. The latest edited style reference is `work/archive/course-directory-Fall26-spacing-reference-2026-12-14.xlsx`. See the [workflow spec](docs/workflow.md#task-1-intake) for the source workbook, command, routing rules, and formatting.
+## Earlier review queue
 
-After updating this handoff, run `node bin/checkpoint.mjs` to save it with the current session's chat transcript.
-
-## Previous workflow
-
-The previous workflow runs on `main`. Its corpus and reports are in `../ai-syllabi-pre-v10-archive/`, with their original relative paths and a verified checksum index. Its paused **Needs review** queue starts with ADVRT 3340. For its exact passages, evidence files, and review instructions, run `git show 57aefd5:HANDOFF.md`.
+The pre-v10 evidence workbook's **Needs review** queue remains paused at **ADVRT 3340**, before any course decision. To resume that queue, use `git show 57aefd5:HANDOFF.md` for the exact passages and evidence paths. Present one course with each passage on its own line, then wait for **remove**, **skip**, or **save**. The archive is in `../ai-syllabi-pre-v10-archive/`, and the pre-v10 Git bundle is at `work/archive/pre-v10-57aefd5.bundle`.

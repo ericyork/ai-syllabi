@@ -13,6 +13,16 @@ from corpus_store import read_snapshot, save_snapshot
 UNIT_KEY = Path(__file__).with_name("owning-unit-abbreviations.json")
 OFFERINGS_NAME = re.compile(r"course[\s_.-]*offern?ings.*\.xlsx$", re.I)
 TERM_PREFIXES = {"Fall": "F", "Spring": "S", "Summer": "Su", "Winter": "W"}
+EXPERIENTIAL_TAB = "Experiential"
+INTAKE_TABS = ("Undergraduate", EXPERIENTIAL_TAB, "Labs", "Graduate")
+FORMAT_TABS = {
+    "experiential": EXPERIENTIAL_TAB,
+    "internship": EXPERIENTIAL_TAB,
+    "research": EXPERIENTIAL_TAB,
+    "independent study": EXPERIENTIAL_TAB,
+    "lab": "Labs",
+    "laboratory": "Labs",
+}
 SOURCE_HEADERS = (
     ("owning academic unit",), ("course",), ("course section",),
     ("instructor - role 1", "instructor name", "instructor"), ("instructional format",),
@@ -75,6 +85,37 @@ def course_directory_path(root, period):
     year = period[-2:]
     term = TERM_PREFIXES[period[:-2]] + year
     return root / f"cannonical{term}" / f"offerings{term}processed.xlsx"
+
+
+def latest_course_directory(root, period):
+    default = course_directory_path(root, period)
+    candidates = [path for path in default.parent.glob(f"{default.stem}_*.xlsx") if path.is_file()]
+    if default.is_file():
+        candidates.append(default)
+    return max(candidates, key=lambda path: (path.stat().st_mtime_ns, path.name), default=default)
+
+
+def graduate_course(course):
+    designation = course.rsplit(" ", 1)[-1]
+    number = re.match(r"[0-9]+", designation)
+    return bool(number and int(number[0]) >= 5000)
+
+
+def lecture_format(instructional_format):
+    return instructional_format.casefold() == "lecture"
+
+
+def discussion_with_lecture(course, instructional_format, lecture_courses):
+    return course in lecture_courses and instructional_format.casefold() == "discussion"
+
+
+def section_tab(course, instructional_format, meeting_type, lecture_courses):
+    if graduate_course(course):
+        return "Graduate"
+    if discussion_with_lecture(course, instructional_format, lecture_courses):
+        return "Labs"
+    default = EXPERIENTIAL_TAB if meeting_type.casefold() == "arranged" else "Undergraduate"
+    return FORMAT_TABS.get(instructional_format.casefold(), default)
 
 
 def parse_section(values):

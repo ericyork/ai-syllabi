@@ -53,6 +53,30 @@ def matches_instructor(row, name_clues, explicit):
     return False
 
 
+def x_suffix_matches(rows, titles, instructors, sections, all_sections):
+    if not rows or not titles or not instructors:
+        return []
+    def comparable_title(title):
+        return normalize_title((title or "").replace("&", " and "))
+    observed = {comparable_title(title) for title in titles}
+    names = set(split_name(" ".join(instructors)))
+    def same_instructor(row):
+        return any(len(tokens) >= 2 and tokens[-1] in names and
+                   (tokens[0] in names or tokens[0][0] in names)
+                   for name in (row["Instructor"] or "").splitlines() if (tokens := split_name(name)))
+    candidates = [row for row in rows if comparable_title(row["Section Title"]) in observed
+                  and same_instructor(row)]
+    if all_sections:
+        return candidates if len(candidates) == len(rows) else []
+    if sections:
+        expected = {normalize_section(section) for section in sections}
+        candidates = [row for row in candidates if normalize_section(row["Section"]) in expected]
+        if len(candidates) == len(expected) and {normalize_section(row["Section"]) for row in candidates} == expected:
+            return candidates
+        return []
+    return candidates if len(candidates) == 1 else []
+
+
 def meeting_key(row):
     if row["Section Title"] and row["Instructor"] and row["Meeting Pattern"]:
         return (row["Section"], normalize_title(row["Section Title"]), row["Instructor"], row["Meeting Pattern"])
@@ -277,6 +301,8 @@ class CourseDirectory:
         confirmed, possible, section_clues = [], [], []
         unmatched_courses, unconfirmed, unmatched_sections = [], [], []
         instructor_conflicts, section_resolutions = [], []
+        x_equivalents = {}
+        equivalent_designations = {}
         names = set(split_name(" ".join(instructor_lines) or filename))
         for course in courses:
             course_rows = self.rows.get(course, [])
@@ -285,9 +311,11 @@ class CourseDirectory:
             filename_sections = file_labeled.copy()
             sources = [(item["text"], syllabus_sections) for item in evidence
                        if item["method"] in {"course_label", "leading_heading"}]
+            base = course[:-1] if (not decision and course.endswith("X") and course[:-1] in text_codes
+                                    and course[:-1] not in self.rows) else None
             for text, declared in [*sources, (filename, filename_sections)]:
                 for match in self.pattern.finditer(text):
-                    if self.canonical(*match.groups()) != course:
+                    if self.canonical(*match.groups()) not in (course, base):
                         continue
                     suffix = re.match(r"[-_. ]+(\d{1,3}[A-Z]?|[A-Z]{1,3}\d{1,2})(?![A-Z0-9])",
                                       text[match.end():], re.I)
@@ -300,7 +328,22 @@ class CourseDirectory:
             section_clues.extend(course_sections)
             if decision and course in decision.get("sections", {}):
                 course_sections = decision["sections"][course]
+            if base:
+                equivalent = x_suffix_matches(candidates, title_lines, instructor_lines, course_sections, all_sections)
+                if equivalent:
+                    confirmed.extend(row for row in equivalent if row not in confirmed)
+                    x_equivalents[base] = [row["Section"] for row in equivalent]
+                    equivalent_designations[course] = base
+                    continue
             if not candidates:
+                if not decision and course in text_codes and re.search(r"\d{4}$", course):
+                    alternate = course + "X"
+                    equivalent = x_suffix_matches(self.rows.get(alternate, []), title_lines, instructor_lines,
+                                                  course_sections, all_sections)
+                    if equivalent:
+                        confirmed.extend(row for row in equivalent if row not in confirmed)
+                        x_equivalents[course] = [row["Section"] for row in equivalent]
+                        continue
                 unmatched_courses.append(course)
                 continue
             if decision and decision.get("sections", {}).get(course) == []:
@@ -383,7 +426,7 @@ class CourseDirectory:
 
         metadata = dict.fromkeys(HEADERS)
         metadata["Semester"] = semester
-        metadata["Course"] = one_or_many(courses)
+        metadata["Course"] = one_or_many(distinct(equivalent_designations.get(course, course) for course in courses))
         metadata["Section"] = "All sections" if all_sections else one_or_many(distinct(row["Section"] for row in confirmed))
         if metadata["Section"] is None and not possible and not instructor_conflicts and len(distinct(section_clues)) == 1:
             metadata["Section"] = distinct(section_clues)[0]
@@ -413,6 +456,8 @@ class CourseDirectory:
                           "course_resolution": resolution, "all_sections_evidence": all_sections,
                           "directory_matches": coverage, "unmatched_courses": unmatched_courses if not decision else [],
                           **({"user_decision": decision, "confirmed_outside_offerings": unmatched_courses} if decision else {}),
+                          **({"workday_x_equivalents": x_equivalents,
+                              "confirmed_outside_offerings": list(x_equivalents)} if x_equivalents else {}),
                           "unmatched_sections": unmatched_sections, "sections_unconfirmed_for": distinct(unconfirmed),
                           "section_instructor_conflicts": instructor_conflicts, "section_resolutions": section_resolutions,
                           "directory_candidates": [f'{row["Course"]}-{row["Section"]}' for row in possible],

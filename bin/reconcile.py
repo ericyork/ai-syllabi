@@ -1,7 +1,7 @@
 """Task 3 Reconcile: collect verified syllabus matches and remaining decisions."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from hashlib import sha256
 import json
 from os.path import relpath
@@ -9,13 +9,62 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 
-from course_offerings import TERM_PREFIXES, load_offerings, offerings_snapshot, owning_unit_codes
-from reconcile_workbook import build_workbook
+from course_offerings import (
+    TERM_PREFIXES, discussion_with_lecture, graduate_course, lecture_format, load_offerings, offerings_snapshot,
+    owning_unit_codes,
+)
+from output_archive import (
+    REPORT_ARCHIVE, archive_coverage_reports, archive_workbooks, archived_workbook, generated_files,
+    publication_version,
+)
+from reconcile_workbook import build_workbook, cancelled_status, coverage_status
 from syllabus_metadata import CourseDirectory, normalize_section
-from xlsx_rows import workbook_rows
 
 
-RULESET_VERSION = 1
+RULESET_VERSION = 5
+
+
+def cover_discussions(matched, directory_rows):
+    for course, rows in directory_rows.items():
+        lecture_courses = {course} if any(lecture_format(row["Format"]) for row in rows) else set()
+        if graduate_course(course) or not lecture_courses:
+            continue
+        discussions = [row["Section"] for row in rows
+                       if discussion_with_lecture(course, row["Format"], lecture_courses)]
+        if not discussions:
+            continue
+        lecture_sources = [
+            source | {"coverage_from_lecture": row["Section"]}
+            for row in rows if lecture_format(row["Format"])
+            for source in matched.get((course, row["Section"]), ())
+        ]
+        if lecture_sources:
+            for section in discussions:
+                matched.setdefault((course, section), lecture_sources)
+
+
+def cancelled_syllabus_rows(course, doc, roster_units):
+    metadata = doc["metadata"]
+    decision = doc["metadata_evidence"]["user_decision"]
+    details = decision.get("cancelled_details", {})
+    sections = decision.get("sections", {}).get(course)
+    if not sections:
+        section = details.get("Section") or metadata["Section"] or "01"
+        sections = section if isinstance(section, list) else [section]
+    subject = course.rsplit(" ", 1)[0]
+    units = roster_units[subject]
+    unit = units.most_common(1)[0][0] if units else subject
+    delivery = details.get("Delivery") or metadata["Delivery"] or "In-Person"
+    fields = {
+        "Owning Unit": unit, "Course": course, "Section Title": "", "Instructor": "", "Format": "Lecture",
+        "Delivery": delivery, "Meeting Type": "Online" if delivery == "Online" else "Standard",
+        "Meeting Pattern": "", "Semester": metadata["Semester"], "Enrolled": 0,
+    }
+    for field in ("Section Title", "Instructor", "Format", "Meeting Type", "Meeting Pattern"):
+        value = details.get(field) or metadata[field]
+        if value:
+            fields[field] = " · ".join(value) if isinstance(value, list) else value
+    return [fields | {"Section": section} for section in sections]
 
 
 def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
@@ -27,12 +76,17 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
         raise ValueError("Task 2 has duplicate copies awaiting review.")
 
     matched, outside = defaultdict(list), defaultdict(list)
+    cancelled = {}
     unknown, review = [], []
     seen = set()
     term = manifest["semester"]
     seasons = {prefix: season for season, prefix in TERM_PREFIXES.items()}
     semester = seasons[term[:-2]] + term[-2:]
-    directory = CourseDirectory(Path(manifest["course_directory"]), semester, offerings, snapshot=snapshot)
+    directory = CourseDirectory(archived_workbook(Path(manifest["course_directory"])), semester, offerings,
+                                snapshot=snapshot)
+    roster_units = defaultdict(Counter)
+    for code, rows in directory.rows.items():
+        roster_units[code.rsplit(" ", 1)[0]].update(row["Owning Unit"] for row in rows)
     source_only = directory.concordance["only_in_offerings"]
     directory_only = directory.concordance["only_in_directory"]
     normalized = {(course, normalize_section(section)) for course, section in source_only}
@@ -62,17 +116,30 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
         if doc["metadata"]["Semester"] != semester or not doc["include_in_statistics"]:
             raise ValueError(f"Inconsistent reporting metadata: {artifact['path']}")
         evidence = doc["metadata_evidence"]
+        decision = evidence.get("user_decision", {})
+        directed = decision.get("coverage_by_user_direction", {})
         source = {"path": doc["source"]["path"], "sha256": doc["source"]["sha256"],
                   "json": artifact["path"], "markdown": markdown["path"]}
         for row in evidence["directory_matches"]:
             if row not in directory.rows.get(row["Course"], []):
                 raise ValueError(f"Confirmed row differs from Workday: {row['Course']}-{row['Section']}")
-            matched[row["Course"], row["Section"]].append(source)
+            counted = row["Section"] in directed.get(row["Course"], [])
+            matched[row["Course"], row["Section"]].append(
+                source | {"coverage_by_user_direction": True} if counted else source)
         for course in evidence.get("confirmed_outside_offerings", []):
             if course in directory.rows:
                 raise ValueError(f"Confirmed outside-roster code now exists in Workday: {course}")
-            outside[course].append(source | {
-                "explicit_workday_matches": evidence.get("user_decision", {}).get("coverage_sections", {})})
+            x_matches = evidence.get("workday_x_equivalents", {}).get(course)
+            equivalents = {course + "X": x_matches} if x_matches else decision.get("coverage_sections", {})
+            record = source | {"explicit_workday_matches": equivalents}
+            if note := decision.get("off_roster_review_note"):
+                record["off_roster_review_note"] = note
+            outside[course].append(record)
+            if not equivalents and decision.get("off_roster_status") == "cancelled":
+                for row in cancelled_syllabus_rows(course, doc, roster_units):
+                    key = row["Course"], normalize_section(row["Section"])
+                    record = cancelled.setdefault(key, row | {"syllabi": []})
+                    record["syllabi"].append(source)
         issues = [issue for issue in evidence["issues"] if issue != "section_unresolved"]
         courses = evidence["sections_unconfirmed_for"]
         if courses:
@@ -85,6 +152,7 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
             courses = doc["metadata"]["Course"]
             review.append(source | {"issues": issues, "courses": [courses] if isinstance(courses, str) else courses or []})
 
+    cover_discussions(matched, directory.rows)
     return {"phase": "Task 3 Reconcile", "ruleset_version": RULESET_VERSION, "semester": semester,
             "workday_source": str(offerings), "workday_sha256": manifest["course_offerings_sha256"],
             "eligible_syllabi": len(seen),
@@ -93,6 +161,7 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
                 for course, section in sorted(matched)],
             "confirmed_syllabus_codes_outside_workday": [
                 {"course": course, "syllabi": outside[course]} for course in sorted(outside)],
+            "cancelled_sections": [cancelled[key] for key in sorted(cancelled)],
             "section_unknown": unknown, "needs_review": review}
 
 
@@ -122,8 +191,7 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
     by_unit = defaultdict(lambda: (set(), set()))
     totals = (set(), set())
     for section in offered:
-        number = re.match(r"\d+", section.course.rsplit(" ", 1)[1])
-        level = int(number[0]) >= 5000
+        level = graduate_course(section.course)
         unit = units[section.unit]
         by_unit[unit][level].add(section.course)
         totals[level].add(section.course)
@@ -144,23 +212,56 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
     def ratio(numerator, denominator):
         return f"{numerator:,} of {denominator:,} ({numerator / denominator:.1%})" if denominator else "0 of 0"
 
+    def syllabus_sources(syllabi):
+        links = []
+        for source in syllabi:
+            filename = Path(source["path"]).name.replace("|", "\\|").replace("[", "\\[").replace("]", "\\]")
+            copy = Path(manifest["output"]) / source["markdown"]
+            original = Path(manifest["intake"]) / source["path"]
+            paths = [Path(relpath(path, destination.parent)).as_posix().replace("<", "%3C").replace(">", "%3E")
+                     for path in (copy, original)]
+            entry = f"[{filename}](<{paths[0]}>) · [Original](<{paths[1]}>)"
+            if note := source.get("off_roster_review_note"):
+                entry += "<br>" + " ".join(note.split()).replace("|", "\\|")
+            links.append(entry)
+        return "<br>".join(links)
+
     roster_sections = result["copy_status"]["yes"] + result["copy_status"]["no"]
     period = result["semester"]
     workbook_link = Path(relpath(workbook, destination.parent)).as_posix()
+    directed = sum(all(source.get("coverage_by_user_direction") and not source.get("coverage_from_lecture")
+                       for source in item["syllabi"])
+                   for item in result["confirmed_workday_sections"])
+    discussions = sum(all(source.get("coverage_from_lecture") for source in item["syllabi"])
+                      for item in result["confirmed_workday_sections"])
     lines = [f"# {period[:-2]} 20{period[-2:]} course reconciliation", "", "## Snapshot", "",
              f"- **{result['eligible_syllabi']:,} distinct syllabi** with verified Markdown and JSON copies.",
-             f"- **{ratio(result['copy_status']['yes'], roster_sections)} Workday sections** have a confirmed pair.",
-             f"- **{ratio(len(covered), len(totals[0] | totals[1]))} distinct Workday courses** have at least one confirmed section.",
+             f"- **Section coverage: {ratio(result['copy_status']['yes'], roster_sections)}.** "
+             "Each Workday course and section combination counts once.",
+             f"- **Course coverage: {ratio(len(covered), len(totals[0] | totals[1]))}.** "
+             "Each Workday course code counts once when at least one of its sections is covered.",
              f"- **Units not reporting:** {reporting_list}",
              "", "## Workday coverage", "",
              "| Owning unit | Undergraduate courses | Graduate courses |", "| --- | ---: | ---: |"]
+    if directed:
+        lines.insert(7, f"- **{directed:,} covered sections** count under the user-approved rule for plausible Workday "
+                        "sections when a syllabus leaves its section scope unspecified.")
+    if discussions:
+        lines.insert(7 + bool(directed), f"- **{discussions:,} undergraduate discussion sections** count as covered by a "
+                                        "verified lecture syllabus for the same course.")
+    if cancelled := result.get("cancelled_sections"):
+        lines.insert(lines.index("", 4), f"- **{len(cancelled):,} cancelled sections with copied syllabi** are on the "
+                     "**Cancelled** tab. These rows are outside the Workday coverage figures.")
     lines.extend(f"| {unit} | {coverage(by_unit[unit][0])} | {coverage(by_unit[unit][1])} |"
                  for unit in sorted_units)
     lines.extend([f"| **Total** | **{coverage(totals[0])}** | **{coverage(totals[1])}** |", "",
-                  f"A dash means the unit had zero offerings at that level. See the **reconcile** tab for section details. [Reconciled workbook](<{workbook_link}>)",
+                  f"A dash means the unit had zero offerings at that level. See **Courses** for regular undergraduate sections. The **Experiential**, **Labs**, and **Graduate** tabs show their own section coverage. [Reconciled workbook](<{workbook_link}>)",
                   "", "## Syllabus courses outside Workday", ""])
 
-    standalone, equivalents = [], []
+    lines.extend(["These designations come from the syllabi and are absent under that exact code in the Fall 2026 "
+                  "LAS Workday export. The equivalent sections in the middle column are already included in coverage "
+                  "under their Workday codes.", "",
+                  "| Syllabus code | Workday section counted in coverage | Syllabus evidence |", "| --- | --- | --- |"])
     for entry in result["confirmed_syllabus_codes_outside_workday"]:
         course = entry["course"]
         options = defaultdict(set)
@@ -169,16 +270,9 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
                 options[alternative].update(sections)
         similar = {code for code in options if re.sub(r"[A-Z]+$", "", code) == re.sub(r"[A-Z]+$", "", course)}
         chosen = similar if len(similar) == 1 else set(options) if len(options) == 1 else set()
-        if chosen:
-            equivalents.append((course, ", ".join(f"{code}-{section}" for code in sorted(chosen)
-                                                   for section in sorted(options[code]))))
-        else:
-            standalone.append(course)
-    if standalone:
-        lines.append("Confirmed syllabus codes with no direct Workday equivalent recorded: " + ", ".join(standalone) + ".")
-    if equivalents:
-        lines.extend(["", "| Syllabus code | Confirmed Workday equivalent |", "| --- | --- |"])
-        lines.extend(f"| {course} | {workday} |" for course, workday in equivalents)
+        equivalent = ", ".join(f"{code}-{section}" for code in sorted(chosen)
+                               for section in sorted(options[code])) or "None recorded"
+        lines.append(f"| {course} | {equivalent} | {syllabus_sources(entry['syllabi'])} |")
 
     missing = sum("missing_canonical_pair" in item["issues"] for item in result["needs_review"])
     accepted = sum(item.get("accepted", True) for item in result["section_unknown"])
@@ -227,29 +321,51 @@ def main():
     if output.resolve() == args.manifest.resolve():
         parser.error("Choose an output path separate from the input manifest.")
     sections = {(row["course"], normalize_section(row["section"])) for row in result["confirmed_workday_sections"]}
-    workbook = root / f"data{manifest['semester']}reconciled{suffix}.xlsx"
-    markdown = output.with_name(f"courses{manifest['semester']}reconciled{suffix}.md")
+    term = manifest["semester"]
+    if args.report_only and not suffix:
+        workbooks = generated_files(root, f"data{term}reconciled", ".xlsx")
+        if not workbooks:
+            parser.error("Run full reconciliation to publish the workbook first.")
+        workbook = max(workbooks, key=lambda path: (path.stat().st_mtime_ns, path.name))
+    else:
+        artifact_suffix = suffix or f"_{publication_version()}"
+        workbook = root / f"data{term}reconciled{artifact_suffix}.xlsx"
+    markdown = root / f"courses{workbook.stem.removeprefix('data')}.md"
     if args.report_only:
-        header, *rows = next(workbook_rows(workbook.read_bytes()))
-        status = {(row["C"], normalize_section(row["D"])): row["M"] for row in rows if row.get("C")}
-        if (header.get("M") != "Copied?" or {key for key, value in status.items() if value == "Yes"} != sections
-                or len(status) != len(offered) or len(status) != sum(bool(row.get("C")) for row in rows)
-                or status.keys() != {(row.course, normalize_section(row.section)) for row in offered}
-                or any(value not in {"Yes", "No"} for value in status.values())):
+        workbook = archived_workbook(workbook)
+        if workbook.parent != root:
+            markdown = root / REPORT_ARCHIVE / markdown.name
+        try:
+            status = coverage_status(workbook.read_bytes())
+        except (OSError, ValueError, KeyError) as error:
+            parser.error(f"{error} Run full reconciliation first.")
+        if ({key for key, value in status.items() if value == "Yes"} != sections
+                or status.keys() != {(row.course, normalize_section(row.section)) for row in offered}):
             parser.error("The reconcile workbook differs from the current confirmed matches. Run full reconciliation first.")
+        expected_cancelled = {(row["Course"], normalize_section(row["Section"])) for row in result["cancelled_sections"]}
+        if cancelled_status(workbook.read_bytes()) != expected_cancelled:
+            parser.error("The Cancelled worksheet differs from the saved decisions. Run full reconciliation first.")
         result["copy_status"] = {"yes": len(sections), "no": len(status) - len(sections), "workbook": str(workbook)}
         save_output(markdown, markdown_report(result, manifest, workbook, markdown, offered=offered).encode(),
                     preserve=bool(suffix))
+        if markdown.parent == root:
+            archive_coverage_reports(markdown, term, args.manifest.parent)
         print(markdown)
         return
     if workbook.with_name("~$" + workbook.name).exists():
         parser.error(f"Close the output workbook in Excel before replacing it: {workbook}")
-    workbook_data, count = build_workbook(Path(manifest["course_directory"]), sections)
+    processed = archived_workbook(Path(manifest["course_directory"]))
+    workbook_data, count = build_workbook(processed, sections, result["cancelled_sections"])
     result["copy_status"] = {"yes": len(sections), "no": count - len(sections), "workbook": str(workbook)}
+    result["coverage_report"] = str(markdown)
     prose = markdown_report(result, manifest, workbook, markdown, offered=offered)
-    save_output(workbook, workbook_data, preserve=bool(suffix))
+    save_output(workbook, workbook_data, preserve=True)
     save_output(output, (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode(), preserve=bool(suffix))
-    save_output(markdown, prose.encode(), preserve=bool(suffix))
+    save_output(markdown, prose.encode(), preserve=True)
+    if processed.parent == root:
+        archive_workbooks(processed, f"offerings{term}processed")
+    archive_workbooks(workbook, f"data{term}reconciled")
+    archive_coverage_reports(markdown, term, args.manifest.parent)
     print(output)
     print(workbook)
     print(markdown)

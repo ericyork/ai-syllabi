@@ -44,10 +44,11 @@ function priorRuns(term, intake) {
 function update() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { version: { type: 'string' }, jobs: { type: 'string' }, refresh: { type: 'boolean' } },
+    options: { version: { type: 'string' }, jobs: { type: 'string' }, refresh: { type: 'boolean' },
+      'refresh-directory': { type: 'boolean' } },
   });
   if (positionals.length !== 1) {
-    throw new Error('Usage: node bin/update-semester.mjs INTAKE [--version mmm-dd-yy_h-mm(am|pm)] [--jobs N] [--refresh]');
+    throw new Error('Usage: node bin/update-semester.mjs INTAKE [--version mmm-dd-yy_h-mm(am|pm)] [--jobs N] [--refresh] [--refresh-directory]');
   }
   const version = values.version ?? timestamp(new Date());
   if (!/^[a-z]{3}-\d{2}-\d{2}_(?:[1-9]|1[0-2])-[0-5]\d[ap]m$/.test(version)) {
@@ -63,9 +64,12 @@ function update() {
   const manifest = join(reports, 'syllabus-extraction-' + roster.term + '_' + version + '.json');
   if (existsSync(manifest)) throw new Error('Version already exists: ' + manifest);
   let directory = sameRoster?.manifest.course_directory;
-  if (!directory) {
+  if (!directory || values['refresh-directory']) {
+    const previousDirectory = directory;
     directory = roster.directory.replace(/\.xlsx$/, '_' + version + '.xlsx');
-    run('semester-course-directory.py', [intake, '--output', directory]);
+    const directoryArgs = [intake, '--output', directory, '--defer-archive'];
+    if (previousDirectory) directoryArgs.push('--preserve-titles-from', previousDirectory);
+    run('semester-course-directory.py', directoryArgs);
   }
   const extractArgs = [intake, '--version', version, '--course-directory', directory, '--semester', roster.term];
   if (latest) extractArgs.push('--previous-manifest', latest.path);

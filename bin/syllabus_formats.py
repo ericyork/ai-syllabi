@@ -1,4 +1,4 @@
-"""Recover source-located text, links, and tables from syllabus documents."""
+"""Recover source-located text, links, and Word table headings."""
 
 from pathlib import Path, PurePosixPath
 from collections import Counter
@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
+from table_headings import word_heading
 
 WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 REL_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
@@ -30,7 +31,7 @@ def heading_level(properties):
 
 def word_blocks(path):
     blocks = []
-    tables = []
+    headings = []
     flags = ["verify_word_layout_and_nontext_content"]
     with zipfile.ZipFile(path) as package:
         parts = ["word/document.xml"]
@@ -66,12 +67,12 @@ def word_blocks(path):
                                                    for node in numbering}
                     blocks.append(block)
                     part_blocks[index] = block
-            for index, table in enumerate(tree.iter(WORD + "tbl"), 1):
-                tables.append({"part": part, "table": index,
-                               "rows": table_rows(table, paragraphs, part_blocks)})
+            for table in tree.iter(WORD + "tbl"):
+                if label := word_heading(part, table_rows(table, paragraphs, part_blocks)):
+                    headings.append(label)
     if any(link["url"] is None for block in blocks for link in block["links"]):
         flags.append("unresolved_word_link")
-    return blocks, flags, tables
+    return blocks, flags, headings
 
 
 def table_rows(table, paragraphs, blocks):
@@ -82,14 +83,7 @@ def table_rows(table, paragraphs, blocks):
         cells = []
         for cell in row.findall(WORD + "tc"):
             ids = [paragraphs[p] for p in cell.findall(WORD + "p") if paragraphs[p] in blocks]
-            result = {"paragraphs": ids, "text": "\n".join(blocks[i]["text"] for i in ids)}
-            span = cell.find(f"{WORD}tcPr/{WORD}gridSpan")
-            merge = cell.find(f"{WORD}tcPr/{WORD}vMerge")
-            if span is not None:
-                result["column_span"] = int(span.get(WORD + "val", "1"))
-            if merge is not None:
-                result["vertical_merge"] = merge.get(WORD + "val", "continue")
-            cells.append(result)
+            cells.append({"paragraphs": ids, "text": "\n".join(blocks[i]["text"] for i in ids)})
         rows.append({"header": header is not None and header.get(WORD + "val") not in {"0", "false", "off"},
                      "cells": cells})
     return rows
@@ -278,22 +272,7 @@ def extract(path):
     if extension == ".pdf":
         blocks, flags = pdf_blocks(path)
         ocr_sparse_pages(path, blocks, flags)
-        try:
-            from pdf_tables import pdf_tables
-            tables = pdf_tables(path)
-        except ModuleNotFoundError as error:
-            if error.name != "pdfplumber":
-                raise
-            flags.append("pdf_table_detector_unavailable")
-            tables = []
-        except Exception as error:
-            flags.append(f"pdf_table_recovery_failed:{type(error).__name__}")
-            tables = []
-        if any(table.get("outlying_cells") for table in tables):
-            flags.append("pdf_table_outlying_cells_review")
-        if any(table.get("continues") for table in tables):
-            flags.append("verify_pdf_table_continuation")
-        return blocks, flags, tables
+        return blocks, flags, []
     if extension in {".doc", ".dot", ".rtf", ".odt"}:
         try:
             return converted_word_blocks(path)

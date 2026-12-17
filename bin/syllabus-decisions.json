@@ -5,7 +5,12 @@
       "STAT 4279",
       "STAT 5279"
     ],
-    "reason": "User confirmed the syllabus applies to both courses in this dual listing."
+    "reason": "User confirmed the syllabus applies to both courses in this dual listing.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Meeting Pattern": "Virtual, online"
+    }
   },
   "8a4c931206e20060a5e5428c88958221bdabfb1ace2af48b143083b8b49795bd": {
     "primary_course": "STAT 3020X",
@@ -20,7 +25,12 @@
       "IE 3610",
       "STAT 3610"
     ],
-    "reason": "User confirmed the cross-listing. Both codes are absent from the Fall Workday coverage roster."
+    "reason": "User confirmed the cross-listing. Both codes are absent from the Fall Workday coverage roster.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Meeting Pattern": "T | 3:40–6:10 PM"
+    }
   },
   "742ce77fab3e6e0480c4dbc78618263a90c76ec91817d15cdec01cff96c11588": {
     "primary_course": "MUSIC 1190F",
@@ -181,8 +191,7 @@
       "MUSIC 4190G",
       "MUSIC 1180G",
       "MUSIC 2190G",
-      "MUSIC 3190G",
-      "MUSIC 3180G"
+      "MUSIC 3190G"
     ],
     "sections": {
       "MUSIC 1190G": [
@@ -199,10 +208,9 @@
       ],
       "MUSIC 3190G": [
         "03"
-      ],
-      "MUSIC 3180G": []
+      ]
     },
-    "reason": "User confirmed five Workday matches and an unknown section for MUSIC 3180G. Preserve MUSIC 2180G as source evidence."
+    "reason": "User confirmed the five Workday matches and confirmed the filename overstates the syllabus scope. Preserve MUSIC 2180G and MUSIC 3180G as filename evidence."
   },
   "89511aa0b2c13fc119913cfa22710973020777bdebdaf9f33f823b0b63ea791c": {
     "primary_course": "MUSIC 3530G",
@@ -273,14 +281,26 @@
       "BIOL 3650",
       "WFCE 3650"
     ],
-    "reason": "User confirmed one dual-listed Vertebrate Biology syllabus outside Workday coverage."
+    "reason": "User confirmed one dual-listed Vertebrate Biology syllabus outside Workday coverage.",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "previous_off_roster_review_note": "Possible cancellation, per the user's tentative assessment.",
+    "off_roster_status": "cancelled",
+    "cancelled_details": {
+      "Meeting Pattern": "MWF | 8:50–9:40 AM"
+    }
   },
   "e7d1acbdd8726e964f1c541218b67a5bf55610cc9e56b582893e238d099ea236": {
     "courses_covered": [
       "ENT 3580",
       "BIOL 3580"
     ],
-    "reason": "User confirmed one Bee Biology syllabus for both codes as a separate entry outside Workday coverage."
+    "reason": "User confirmed one Bee Biology syllabus for both codes as a separate entry outside Workday coverage.",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "previous_off_roster_review_note": "Tentative user assessment: the course may have been cancelled due to low enrollment and the instructor reassigned.",
+    "off_roster_status": "cancelled",
+    "cancelled_details": {
+      "Meeting Pattern": "TR | 12:40–1:55 PM"
+    }
   },
   "7bf9f6e938b2befdd2423b3a7a5847bd0a0ad5e66b6328a1444b8761e3750e63": {
     "courses_covered": [
@@ -303,7 +323,7 @@
         "01"
       ]
     },
-    "reason": "User confirmed all four X-suffixed Workday sections for Swanner\u2019s dual-listed and cross-listed syllabus, retaining the source designators."
+    "reason": "User confirmed all four X-suffixed Workday sections for Swanner’s dual-listed and cross-listed syllabus, retaining the source designators."
   },
   "3d70c98276c3c848162dc185a9f0325450aad74e09f61436ee53814289e34bc8": {
     "primary_course": "GEOL 4150",
@@ -332,7 +352,12 @@
         "01"
       ]
     },
-    "reason": "User confirmed the five Workday Paleoclimatology sections and CLSCI 5150 for the separate out-of-Workday listing."
+    "coverage_sections": {
+      "GEOL 5150": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed the five Workday Paleoclimatology sections and approved coverage for the CLSCI 5150 syllabus designation through its graduate cross-listing. GEOL 5150-01 is the Workday equivalent under the lead designation in the syllabus."
   },
   "1c24250861aecc804a4ff3f8e54c83265aecdc76331fbcc8bb78259c5e22369f": {
     "courses_covered": [
@@ -360,7 +385,14 @@
         "01"
       ]
     },
-    "reason": "User confirmed the five Sharp Workday sections and MUSIC 3180I for the separate out-of-Workday listing."
+    "reason": "User confirmed the five Sharp Workday sections and MUSIC 3180I for the separate out-of-Workday listing.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Section Title": "Applied Instruction: Percussion",
+      "Meeting Type": "Arranged",
+      "Meeting Pattern": "Arranged individual lessons · R | Group studio at 1:10 PM"
+    }
   },
   "781790ad7ba3d6cc74873d8f33bc937f4fb3c7641f1b9fbb9b51a89bae938237": {
     "primary_course": "ENGL 2500",
@@ -412,7 +444,14 @@
         "01"
       ]
     },
-    "reason": "User confirmed the graduate cross-listing ENGL 5360 and GRST 5360, both section 01, from the designation on page 1. Neither code appears in the Fall 2026 LAS Workday roster."
+    "reason": "User confirmed the graduate cross-listing ENGL 5360 and GRST 5360, both section 01, from the designation on page 1. Neither code appears in the Fall 2026 LAS Workday roster.",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "off_roster_status": "cancelled",
+    "cancelled_details": {
+      "Section Title": "Preparing Publishable Thesis Chapters",
+      "Instructor": "Dr. Sarah Huffman",
+      "Meeting Pattern": "T | 8:00–9:15 AM"
+    }
   },
   "3e9d952271603dbef13f17d7cc10b8bc38905eac5300e88a4b89d5c9e2d4001d": {
     "primary_course": "ENGL 5360",
@@ -428,7 +467,12 @@
         "02"
       ]
     },
-    "reason": "User confirmed the graduate cross-listing ENGL 5360 and GRST 5360, both section 02, from the page 1 designation and filename. Neither code appears in the Fall 2026 LAS Workday roster."
+    "reason": "User confirmed the graduate cross-listing ENGL 5360 and GRST 5360, both section 02, from the page 1 designation and filename. Neither code appears in the Fall 2026 LAS Workday roster.",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "off_roster_status": "cancelled",
+    "cancelled_details": {
+      "Meeting Pattern": "MW 9:00 - 10:15pm (as stated)"
+    }
   },
   "b77bd3eb5da85addeb848d12ed8c5bfe52bef435a47ed8c0f59eeddff91209f9": {
     "primary_course": "ENGL 4250",
@@ -505,7 +549,14 @@
         "02"
       ]
     },
-    "reason": "The student-teaching syllabus names English 4170E in the body and the filename lists sections 01–02. The page 1 designator says ENGL 4170. Neither form appears in the Fall 2026 LAS Workday roster."
+    "reason": "The student-teaching syllabus names English 4170E in the body and the filename lists sections 01–02. The page 1 designator says ENGL 4170. Neither form appears in the Fall 2026 LAS Workday roster.",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "off_roster_status": "cancelled",
+    "cancelled_details": {
+      "Format": "Internship",
+      "Meeting Type": "Arranged",
+      "Meeting Pattern": "Arranged internship"
+    }
   },
   "d0d77b692c4be39d684b93ab32b6f0851632e0520cd4cfac86d2eada07dfc485": {
     "extraction_review": {
@@ -515,6 +566,974 @@
   "c401710bd3ba4a66b89fc0c9e94fef9c00c8ccd718f0d707872c9eec2959ab76": {
     "extraction_review": {
       "no_text_on_page_19": "Verified page 19 is blank by rendering the SHA-256-verified original ZIP member."
+    }
+  },
+  "2d6cf3ba60a07fb1cd41f70a1c028f6d464799922fbbabbf1b7e75445aed1a3d": {
+    "courses_covered": [
+      "BIOL 3120",
+      "ENSCI 3120",
+      "WFCE 3120"
+    ],
+    "sections": {
+      "BIOL 3120": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V"
+      ],
+      "ENSCI 3120": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V"
+      ],
+      "WFCE 3120": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "BIOL 3120": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V"
+      ],
+      "ENSCI 3120": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V"
+      ],
+      "WFCE 3120": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "ac39377470c9fa3c9f1b72ea8356c7375ab112bb6046bc79f3f028f4671efdf0": {
+    "courses_covered": [
+      "BIOL 2550L"
+    ],
+    "sections": {
+      "BIOL 2550L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "BIOL 2550L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "e8c5efaab91ad1e9a2e527d111a0d9cebfbfda72831ccce612f2f79937d74241": {
+    "courses_covered": [
+      "CHEM 2010"
+    ],
+    "sections": {
+      "CHEM 2010": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "CHEM 2010": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "18e3e58e4818161756210e0d1a73675fa2d55d33ff0807028acb8cd6ac50e85a": {
+    "courses_covered": [
+      "GEOL 2010"
+    ],
+    "sections": {
+      "GEOL 2010": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "GEOL 2010": [
+        "01",
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "b341274a87d546fdf899aa14425aad9351fa7da347943536a803a523352cf3a8": {
+    "courses_covered": [
+      "GEOL 3680"
+    ],
+    "sections": {
+      "GEOL 3680": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "GEOL 3680": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "b34ea818c9c21321dc3818ed136257987409cda023f376db1ef02ad87b1a4f28": {
+    "courses_covered": [
+      "MTEOR 4430",
+      "MTEOR 5430"
+    ],
+    "sections": {
+      "MTEOR 4430": [
+        "01",
+        "A"
+      ],
+      "MTEOR 5430": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "MTEOR 4430": [
+        "01",
+        "A"
+      ],
+      "MTEOR 5430": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "6fc010ffe37e73ec2967a516e5c42bb1677858ca0444b11b1bd75295da327321": {
+    "courses_covered": [
+      "MTEOR 3110"
+    ],
+    "sections": {
+      "MTEOR 3110": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "MTEOR 3110": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "8e11e22574eedccbecad838f23c47cc487599118227f4bd195cbd8bebcec681f": {
+    "courses_covered": [
+      "MATH 1600"
+    ],
+    "sections": {
+      "MATH 1600": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "MATH 1600": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "ff7b516427e0b745e92d1959c0f1c77e2a3939f11553b8fb7679fbb4fe1f0bde": {
+    "courses_covered": [
+      "BIOL 2120L"
+    ],
+    "sections": {
+      "BIOL 2120L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "BIOL 2120L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "e71b945680935bb9326d45a853958bdfa150c393ba17cfea95dd8358427e8e70": {
+    "courses_covered": [
+      "BIOL 3500"
+    ],
+    "sections": {
+      "BIOL 3500": [
+        "01",
+        "02",
+        "A",
+        "B"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "BIOL 3500": [
+        "01",
+        "02",
+        "A",
+        "B"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "e47b30e3e2177ca2df3612a555248dd1cb99471403ef4ef4a381a67c881e0641": {
+    "courses_covered": [
+      "BIOL 2110L"
+    ],
+    "sections": {
+      "BIOL 2110L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "28",
+        "29",
+        "31",
+        "32",
+        "33",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "BIOL 2110L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "28",
+        "29",
+        "31",
+        "32",
+        "33",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "a755fb0d7dbed9590f6f72ae27e39272047cabc181fabc18d44a2c73536e807c": {
+    "courses_covered": [
+      "CHEM 2110L"
+    ],
+    "sections": {
+      "CHEM 2110L": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "CHEM 2110L": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "33de556d9d99766d5956cb47edd719626f64b2e069fd06a9a3ce86c2ea36f3b6": {
+    "courses_covered": [
+      "CHEM 3160L"
+    ],
+    "sections": {
+      "CHEM 3160L": [
+        "01",
+        "02",
+        "03",
+        "05"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "CHEM 3160L": [
+        "01",
+        "02",
+        "03",
+        "05"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "de8dffcbe3f8e1360becfec2a007bca8c623efd069afe275a3add41a35997e1f": {
+    "courses_covered": [
+      "CHEM 3240"
+    ],
+    "sections": {
+      "CHEM 3240": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "CHEM 3240": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "07ae41e8c50971e52b462dc005c517bf889d4a698aebafa7d1285ba38835ac1c": {
+    "courses_covered": [
+      "CHEM 1630"
+    ],
+    "sections": {
+      "CHEM 1630": [
+        "01",
+        "02",
+        "AA",
+        "AB",
+        "AC",
+        "AD",
+        "AE",
+        "AF",
+        "AG",
+        "B",
+        "E",
+        "F",
+        "G",
+        "K",
+        "L",
+        "P"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "CHEM 1630": [
+        "01",
+        "02",
+        "AA",
+        "AB",
+        "AC",
+        "AD",
+        "AE",
+        "AF",
+        "AG",
+        "B",
+        "E",
+        "F",
+        "G",
+        "K",
+        "L",
+        "P"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "940f8ff33a7e691cb1e582a98ef17a11e17ce88e2d29ffc916c609f6775478e6": {
+    "courses_covered": [
+      "MTEOR 4110"
+    ],
+    "sections": {
+      "MTEOR 4110": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "MTEOR 4110": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "85312784f675cfee5cea6276a338de0ee4b42e9c45a743cb24e1a83445cd353e": {
+    "courses_covered": [
+      "GEOL 4520",
+      "GEOL 5520",
+      "AGRON 4520",
+      "AGRON 5520",
+      "ENSCI 4520",
+      "ENSCI 5520"
+    ],
+    "sections": {
+      "GEOL 4520": [
+        "01",
+        "A"
+      ],
+      "GEOL 5520": [
+        "01",
+        "A"
+      ],
+      "AGRON 4520": [
+        "01",
+        "A"
+      ],
+      "AGRON 5520": [
+        "01",
+        "A"
+      ],
+      "ENSCI 4520": [
+        "01",
+        "A"
+      ],
+      "ENSCI 5520": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "GEOL 4520": [
+        "01",
+        "A"
+      ],
+      "GEOL 5520": [
+        "01",
+        "A"
+      ],
+      "AGRON 4520": [
+        "01",
+        "A"
+      ],
+      "AGRON 5520": [
+        "01",
+        "A"
+      ],
+      "ENSCI 4520": [
+        "01",
+        "A"
+      ],
+      "ENSCI 5520": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "cb0eb84686f4f07d08fa21142ac4eb0a31260f49ef7b600aa4ba3fd29201268f": {
+    "courses_covered": [
+      "DS 2010"
+    ],
+    "sections": {
+      "DS 2010": [
+        "01",
+        "02",
+        "A",
+        "B"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "DS 2010": [
+        "01",
+        "02",
+        "A",
+        "B"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "215c018aead2d682d47d5bb9aeff61134b87b6161a5ff3e26d54a4266fba013c": {
+    "courses_covered": [
+      "MATH 1600"
+    ],
+    "sections": {
+      "MATH 1600": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "MATH 1600": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "470b38dc7438a3554ee1c8eeac046ab9da684a44d4a1a4e2d298220818b00ba0": {
+    "courses_covered": [
+      "MATH 1650"
+    ],
+    "sections": {
+      "MATH 1650": [
+        "01",
+        "07",
+        "BC"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "MATH 1650": [
+        "01",
+        "07",
+        "BC"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "4592775c779e8e1d8bf08cd9835511f8059e8bf79016127f336cc44936fbe605": {
+    "courses_covered": [
+      "STAT 5501"
+    ],
+    "sections": {
+      "STAT 5501": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "STAT 5501": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "df95b11f4aa6c7b73c48820f77bed5157c8e2b9dec7996450063d02f8e04ff55": {
+    "courses_covered": [
+      "STAT 4207",
+      "STAT 5207"
+    ],
+    "sections": {
+      "STAT 4207": [
+        "01",
+        "A"
+      ],
+      "STAT 5207": [
+        "01",
+        "A"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "STAT 4207": [
+        "01",
+        "A"
+      ],
+      "STAT 5207": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "98521db314d181bdf3577e3c23369433111db5cafa03af507f84b85ebf5f06a6": {
+    "courses_covered": [
+      "ANTHR 5260"
+    ],
+    "sections": {
+      "ANTHR 5260": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "ANTHR 5260": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "e80f4c46bee94fc821990ca857f6f55ed8b8f1c43e4c301eb92433eed86044fc": {
+    "courses_covered": [
+      "SPAN 1010"
+    ],
+    "sections": {
+      "SPAN 1010": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "SPAN 1010": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "37dce79316063c95f1948e58fea0d396749ed0e9d16b3c6b88f927f72406766d": {
+    "courses_covered": [
+      "SPAN 1020"
+    ],
+    "sections": {
+      "SPAN 1020": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "SPAN 1020": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "ab6c3852abaa4b09e7cf172dd4537451f766d7e1ba22be651eb5c32bf8c5ad30": {
+    "courses_covered": [
+      "SPAN 2010"
+    ],
+    "sections": {
+      "SPAN 2010": [
+        "01",
+        "02"
+      ]
+    },
+    "coverage_by_user_direction": {
+      "SPAN 2010": [
+        "01",
+        "02"
+      ]
+    },
+    "reason": "User directed that every plausible Workday section listed in this accepted Fall 2026 exception count toward coverage. The source evidence leaves the exact Workday scope unresolved."
+  },
+  "2bc6a463184be0efc80c7ae1cddcd47f45080e4458799d040cb460e3e7201e35": {
+    "courses_covered": [
+      "SOC 2620"
+    ],
+    "sections": {
+      "SOC 2620": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed SOC 2620-01 for the separate off-roster list. The Fall 2026 syllabus gives SOC 2620 and its filename identifies section 01. Workday has no matching course or section.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Instructor": "Dr. David Peters",
+      "Meeting Pattern": "TR | 9:30–10:45 AM"
+    }
+  },
+  "5548afe653d7d1f28ba3bc1aa40b160cd15d5d7ca06b6f3c033e4326b96c3cd6": {
+    "courses_covered": [
+      "SOC 2760"
+    ],
+    "sections": {
+      "SOC 2760": [
+        "01"
+      ]
+    },
+    "coverage_sections": {
+      "SOC 2760X": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed Workday SOC 2760X-01 for coverage based on the matching title, instructor, and section. Retain SOC 2760 as the syllabus designation."
+  },
+  "fb02ce5371ad9713cff87784f8650faccffdfcd7bd80f087e577622698224c94": {
+    "courses_covered": [
+      "SOC 3100"
+    ],
+    "sections": {
+      "SOC 3100": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed adding syllabus designations with no corresponding Fall 2026 Workday offering to the separate off-roster list.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Meeting Pattern": "MWF | 8:50–9:40 AM"
+    }
+  },
+  "6a1258bc9fdbd8ee7bfc64006691c66d1a1d9878837e5942736c5fead425458f": {
+    "courses_covered": [
+      "SOC 3340",
+      "POLS 3340"
+    ],
+    "sections": {
+      "SOC 3340": [
+        "01"
+      ],
+      "POLS 3340": [
+        "01"
+      ]
+    },
+    "reason": "The original label is SOCCJ/POLS 3340 and the filename names SOC 3340-01. Workday confirms SOC and POLS section 01 with the title Politics and Society and instructor Daniel Krier. Preserve SOCCJ/POLS 3340 as source evidence. The syllabus does not identify a separate CJ 3340 offering."
+  },
+  "2be02048e612478b576e6eea3986ce5056f748f2a7f0db4e79038bd0a2b172e8": {
+    "courses_covered": [
+      "SOC 3500"
+    ],
+    "sections": {
+      "SOC 3500": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed adding syllabus designations with no corresponding Fall 2026 Workday offering to the separate off-roster list.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Meeting Pattern": "TR | 12:40–1:55 PM"
+    }
+  },
+  "575271f0e024e0ca8d862520c6355a70d8249dc36a25558dba7b9e1eeebade79": {
+    "courses_covered": [
+      "SOC 4440",
+      "SOC 5440"
+    ],
+    "reason": "User confirmed adding syllabus designations with no corresponding Fall 2026 Workday offering to the separate off-roster list.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Meeting Pattern": "TR | 3:40–4:55 PM",
+      "Section": "01"
+    }
+  },
+  "eeb8652e64d1495d55eca0a817f6247f203b266198f8481ac71bcb00cb2f7f1b": {
+    "courses_covered": [
+      "SOC 4960A"
+    ],
+    "sections": {
+      "SOC 4960A": [
+        "NP"
+      ]
+    },
+    "reason": "User confirmed adding syllabus designations with no corresponding Fall 2026 Workday offering to the separate off-roster list.",
+    "off_roster_status": "cancelled",
+    "off_roster_review_note": "Cancelled for reporting, per user direction.",
+    "cancelled_details": {
+      "Instructor": "Ramesh Balayar · Dave Peters",
+      "Format": "Experiential",
+      "Meeting Pattern": "MT | 5:30–7:00 PM"
     }
   }
 }

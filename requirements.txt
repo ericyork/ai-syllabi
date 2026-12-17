@@ -1,2 +1,1 @@
-pdfplumber==0.11.11
 XlsxWriter==3.2.9

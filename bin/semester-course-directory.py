@@ -13,20 +13,17 @@ from zipfile import BadZipFile
 import xlsxwriter
 from xlsxwriter.exceptions import XlsxWriterException
 
-from course_offerings import course_directory_path, display_section, find_offerings, offerings_snapshot, owning_unit_codes
+from course_offerings import (
+    INTAKE_TABS, course_directory_path, display_section, find_offerings, lecture_format, offerings_snapshot,
+    owning_unit_codes, section_tab,
+)
+from output_archive import archive_workbooks, publication_version
+from syllabus_metadata import normalize_section
+from xlsx_layout import apply_unit_width
 from xlsx_rows import workbook_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPERIENTIAL_TAB = "Experiential and Internship"
-FORMAT_TABS = {
-    "experiential": EXPERIENTIAL_TAB,
-    "internship": EXPERIENTIAL_TAB,
-    "independent study": "Independent Study",
-    "lab": "Labs",
-    "laboratory": "Labs",
-}
-TAB_NAMES = ("Undergraduate", EXPERIENTIAL_TAB, "Independent Study", "Labs", "Graduate")
 UNIT_BORDER = "#404040"
 COURSE_BORDER = "#A9B6C1"
 WINDOW_SIZE = (2400, 1500)
@@ -45,13 +42,11 @@ def section_order(record):
 
 
 def group_sections(records):
-    sheets = {name: [] for name in TAB_NAMES}
-    for section in sorted(records, key=section_order):
-        if section.level == "graduate":
-            name = "Graduate"
-        else:
-            default = EXPERIENTIAL_TAB if section.meeting_type.casefold() == "arranged" else "Undergraduate"
-            name = FORMAT_TABS.get(section.format.casefold(), default)
+    sheets = {name: [] for name in INTAKE_TABS}
+    ordered = sorted(records, key=section_order)
+    lecture_courses = {section.course for section in ordered if lecture_format(section.format)}
+    for section in ordered:
+        name = section_tab(section.course, section.format, section.meeting_type, lecture_courses)
         sheets[name].append(section)
     return sheets
 
@@ -132,6 +127,8 @@ def save_directory(output, sheets):
             workbook.set_size(*WINDOW_SIZE)
             for name, sections in sheets.items():
                 add_sheet(workbook, name, sections)
+        formatted = apply_unit_width(temporary.read_bytes())
+        temporary.write_bytes(formatted)
         actual_sheets = workbook_rows(temporary.read_bytes(), collapse_whitespace=False)
         headers = tuple(label for label, _ in COLUMNS)
         columns = ascii_uppercase[1:1 + len(headers)]
@@ -150,6 +147,9 @@ def main():
     parser.add_argument("input", type=Path, help="Semester intake folder or exact Course Offerings XLSX path")
     parser.add_argument("--output", type=Path, help="Override the course directory path under cannonical<term>/")
     parser.add_argument("--snapshot-info", action="store_true", help="Print roster and directory paths without writing a workbook.")
+    parser.add_argument("--preserve-titles-from", type=Path,
+                        help="Keep section titles from the previous directory when rerouting the same roster.")
+    parser.add_argument("--defer-archive", action="store_true", help="Archive older workbooks after full reconciliation.")
     args = parser.parse_args()
     try:
         source = find_offerings(args.input)
@@ -159,12 +159,24 @@ def main():
             print(json.dumps({"source": str(source.resolve()), "sha256": digest,
                               "directory": str(default_output), "term": default_output.parent.name.removeprefix("cannonical")}))
             return
-        output = args.output or default_output
+        output = args.output or default_output.with_stem(f"{default_output.stem}_{publication_version()}")
         if output.suffix.lower() != ".xlsx" or output.resolve() == source.resolve():
             raise ValueError("Output must be an XLSX path separate from the source workbook.")
+        if output.resolve().parent == default_output.parent and output.exists():
+            raise ValueError(f"An output with this filename already exists. Choose a new output path: {output}")
         units, guesses = owning_unit_codes(records)
+        if args.preserve_titles_from:
+            titles = {(row["C"], normalize_section(row["D"])): row.get("E", "")
+                      for sheet in workbook_rows(args.preserve_titles_from.read_bytes(), collapse_whitespace=False)
+                      for row in sheet[1:] if row.get("C")}
+            keys = [(section.course, normalize_section(section.section)) for section in records]
+            if len(titles) != len(keys) or titles.keys() != set(keys):
+                raise ValueError("The previous directory and Workday have different section IDs.")
+            records = tuple(section._replace(title=titles[key]) for section, key in zip(records, keys, strict=True))
         sheets = group_sections(display_section(section, units) for section in records)
         save_directory(output, sheets)
+        if output.resolve().parent == default_output.parent and not args.defer_archive:
+            archive_workbooks(output.resolve(), default_output.stem)
     except (OSError, ValueError, IndexError, KeyError, ParseError, BadZipFile, XlsxWriterException) as error:
         parser.exit(1, f"Task 1: {error}\n")
 

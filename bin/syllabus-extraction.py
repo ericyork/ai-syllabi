@@ -20,9 +20,10 @@ import unicodedata
 from zipfile import ZipFile
 
 from corpus_store import read_snapshot, save_snapshot
-from course_offerings import OFFERINGS_NAME, TERM_PREFIXES, UNIT_KEY, course_directory_path, find_offerings, offerings_snapshot
+from course_offerings import OFFERINGS_NAME, TERM_PREFIXES, UNIT_KEY, find_offerings, latest_course_directory, offerings_snapshot
 from syllabus_formats import MAX_MEMBER_BYTES, extract, legacy_visible_text_coverage
 from syllabus_metadata import CourseDirectory, opening_lines
+from table_headings import pdf_headings, word_heading
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,9 +41,11 @@ REGENTS_TITLE = re.compile(r"\b(?:syllabus|template)\b", re.I)
 PUBLIC_TITLE = re.compile(r"^\s*(?:public|short(?:[ -]form)?)\s+syllabus\b", re.I)
 ACCEPTED_EXTRACTION_FLAGS = {
     "verify_word_layout_and_nontext_content", "verify_word_conversion", "verify_pdf_reading_order",
-    "pdf_table_outlying_cells_review", "verify_pdf_table_continuation",
     "page_with_sparse_text_check_for_ocr", "page_without_text_check_for_ocr",
 }
+# The last geometry-enabled reader produced the same source text and locators.
+LEGACY_TEXT_RECIPE = "5c526f22e07700c8f0ad63a782be95fe841aae162c7fea63da05cf6ea27495a3"
+LEGACY_PDF_RECIPE = "bdd22732500267149996b8d69d41d55451cda8a5f1412f2c5343d65236eb327e"
 
 
 def semester_code(intake, explicit):
@@ -161,12 +164,13 @@ def stage_zip(archive, stage):
 def expand_archives(intake, work, journal, clean):
     log = json.loads(journal.read_bytes()) if journal.is_file() else {}
     results, seen = [], set()
+    verified_members = {}
     while True:
         _, paths = tree(intake)
         candidates = [path for path in paths if path.suffix.lower() == ".zip" and path not in seen
                       and path.is_file() and not path.is_symlink() and not path.name.startswith(".")]
         if not candidates:
-            return log, results
+            return log, results, verified_members
         for archive in candidates:
             seen.add(archive)
             relative = archive.relative_to(intake).as_posix()
@@ -194,18 +198,23 @@ def expand_archives(intake, work, journal, clean):
                                          "members": hashes}
                         save(journal, json_bytes(log))
                         staged.rename(destination)
+                archive_members = {}
                 for member, value in hashes.items():
                     name = PurePosixPath(member)
                     target = destination / name
                     if (not name.parts or name.is_absolute() or ".." in name.parts
                             or any(parent.is_symlink() for parent in [target, *target.parents]
-                                   if parent.is_relative_to(destination))
-                            or not target.is_file() or digest(target) != value):
+                                   if parent.is_relative_to(destination))):
+                        raise OSError(f"Unsafe archive member path: {member}")
+                    fingerprint, member_stamp = fingerprint_source(target)
+                    if fingerprint != value:
                         raise OSError(f"Archive member differs from the verified source: {member}")
+                    archive_members[target] = fingerprint, member_stamp
                 if file_stamp(archive) != stamp or (clean and digest(archive) != before):
                     raise OSError("Archive changed during verification.")
                 if clean:
                     archive.unlink()
+                verified_members.update(archive_members)
                 results.append({"path": relative, "status": "already_present" if reused else "unpacked", "removed_zip": clean,
                                 "directory": log[relative]["directory"], "files": len(hashes)})
             except Exception as error:
@@ -260,27 +269,16 @@ def fence(text):
     return f"{marker}text\n{text}\n{marker}"
 
 
-def markdown_tables(tables):
-    result = {}
+def table_label(table):
+    return ", ".join(table["headings"]) + " (Table)"
+
+
+def annotate_lines(text, tables):
+    labels = defaultdict(list)
     for table in tables:
-        rows = table["rows"]
-        if "part" not in table or not rows or not rows[0].get("header"):
-            continue
-        width = len(rows[0]["cells"])
-        if width < 2 or any(len(row["cells"]) != width for row in rows):
-            continue
-        cells = [cell for row in rows for cell in row["cells"]]
-        if any(cell.get("column_span", 1) != 1 or "vertical_merge" in cell for cell in cells):
-            continue
-        paragraphs = [number for cell in cells for number in cell["paragraphs"]]
-        if not paragraphs:
-            continue
-        values = [[cell["text"].replace("|", "\\|").replace("\n", "<br>") for cell in row["cells"]]
-                  for row in rows]
-        values.insert(1, ["---"] * width)
-        result[table["part"], paragraphs[0]] = (paragraphs, "\n".join("| " + " | ".join(row) + " |"
-                                                                    for row in values))
-    return result
+        labels[table["line"]].append(table_label(table))
+    return "\n".join(line for number, text_line in enumerate(text.split("\n"), 1)
+                     for line in [*labels[number], text_line])
 
 
 def markdown(doc):
@@ -290,7 +288,12 @@ def markdown(doc):
     yaml = [f"{json.dumps(key, ensure_ascii=False)}: {json.dumps(value, ensure_ascii=False)}"
             for key, value in front.items()]
     chunks = ["---\n" + "\n".join(yaml) + "\n---"]
-    tables = markdown_tables(doc["tables"])
+    word_tables, pdf_tables = defaultdict(list), defaultdict(list)
+    for table in doc["table_headings"]:
+        if "page" in table:
+            pdf_tables[table["page"], table["source"]].append(table)
+        else:
+            word_tables[table["part"], table["paragraph"]].append(table)
     for section in doc["sections"]:
         loc = section["location"]
         if section["heading"]:
@@ -302,25 +305,17 @@ def markdown(doc):
         elif loc.get("part") and loc["part"] != "word/document.xml":
             label = Path(loc["part"]).stem
             chunks.append("## " + label.replace("footnotes", "Footnotes").replace("endnotes", "Endnotes"))
-        blocks = section["blocks"]
-        table_end = 0
-        table_links = []
-        for index, block in enumerate(blocks):
+        for block in section["blocks"]:
             text = block["text"]
-            table = tables.get((block.get("part"), block.get("paragraph"))) if index >= table_end else None
-            if table:
-                paragraphs, rendered = table
-                span = blocks[index:index + len(paragraphs)]
-                if [part.get("paragraph") for part in span] == paragraphs and not any(
-                    part.get("heading_level") for part in span
-                ):
-                    chunks.append(rendered)
-                    table_end = index + len(span)
-            if index >= table_end and text.strip() and not block.get("heading_level"):
-                chunks.append(fence(text) if "page" in block else text)
+            page = block.get("page")
+            markers = word_tables[block.get("part"), block.get("paragraph")]
+            chunks.extend(table_label(table) for table in markers)
+            if text.strip() and not block.get("heading_level"):
+                chunks.append(fence(annotate_lines(text, pdf_tables[page, "text"])) if page else text)
             ocr = block.get("ocr", {}).get("text")
             if ocr and " ".join(ocr.split()).casefold() != " ".join(text.split()).casefold():
-                chunks.append("<!-- OCR from source page " + str(block["page"]) + " -->\n\n" + fence(ocr))
+                chunks.append(f"<!-- OCR from source page {page} -->\n\n" +
+                              fence(annotate_lines(ocr, pdf_tables[page, "ocr"])))
             links = []
             for link in block["links"]:
                 url = link.get("url")
@@ -330,12 +325,7 @@ def markdown(doc):
                 label = label.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
                 target = url.replace("<", "%3C").replace(">", "%3E").replace("\n", "%0A")
                 links.append(f"[{label}](<{target}>)")
-            if index < table_end:
-                table_links.extend(links)
-                if index + 1 == table_end and table_links:
-                    chunks.append(" · ".join(dict.fromkeys(table_links)))
-                    table_links.clear()
-            elif links:
+            if links:
                 chunks.append(" · ".join(dict.fromkeys(links)))
     return ("\n\n".join(chunks) + "\n").encode()
 
@@ -400,42 +390,59 @@ def apply_document_policy(doc, source, blocks, original, decision=None):
     return doc
 
 
-def extract_file(path, source, directory, identity, decision, extraction_key, refresh=False):
+def cache_evidence(doc, key, *, replace=False):
+    flags = doc["extraction_flags"]
+    if not any("failed" in flag or "unavailable" in flag for flag in flags):
+        raw = {"review_flags": flags, "sections": doc["sections"], "table_headings": doc["table_headings"]}
+        if "legacy_word_verification" in doc:
+            raw["legacy_word_verification"] = doc["legacy_word_verification"]
+        save_snapshot("evidence", key, raw, replace=replace)
+
+
+def extract_file(path, source, directory, identity, decision, extraction_key, legacy_key, refresh=False):
     raw = None if refresh else read_snapshot("evidence", extraction_key)
+    from_legacy = raw is None and not refresh
+    if from_legacy:
+        raw = read_snapshot("evidence", legacy_key)
     action = "evidence_cache" if raw is not None else "extracted"
     if raw is None:
-        blocks, flags, tables = extract(path)
+        blocks, flags, headings = extract(path)
         if digest(path) != identity["sha256"]:
             raise OSError("Source changed during extraction.")
         if not any(body_text(block).strip() for block in blocks):
             raise ValueError("No readable text was recovered.")
-        raw = {"review_flags": flags, "sections": document_sections(blocks), "tables": tables}
-        if not any("failed" in flag or "unavailable" in flag for flag in flags):
-            save_snapshot("evidence", extraction_key, raw, replace=refresh)
+        raw = {"review_flags": flags, "sections": document_sections(blocks), "table_headings": headings}
     doc = dict.fromkeys(("schema_version", "source", "metadata", "metadata_evidence", "academic_level"))
     doc.update(schema_version=1, source=identity, **raw)
-    return resolve_document(doc, source, directory, path, decision), action
+    doc = resolve_document(doc, source, directory, path, decision)
+    if action == "extracted" or from_legacy:
+        cache_evidence(doc, extraction_key, replace=refresh)
+    return doc, action
 
 
 def reuse_metadata(output, old, source, directory, original, decision=None, *, seed_key=None):
     doc = json.loads((output / old["outputs"]["json"]["path"]).read_bytes())
     if doc["source"]["path"] != source.as_posix() or doc["source"]["sha256"] != old["source"]["sha256"]:
         raise ValueError("Saved source identity differs from the manifest.")
-    if seed_key:
-        flags = doc.get("extraction_flags", doc["review_flags"])
-        if not any("failed" in flag or "unavailable" in flag for flag in flags):
-            raw = {"review_flags": flags, "sections": doc["sections"], "tables": doc["tables"]}
-            if "legacy_word_verification" in doc:
-                raw["legacy_word_verification"] = doc["legacy_word_verification"]
-            if read_snapshot("evidence", seed_key) is None:
-                save_snapshot("evidence", seed_key, raw)
-    return resolve_document(doc, source, directory, original, decision)
+    doc = resolve_document(doc, source, directory, original, decision)
+    if seed_key and read_snapshot("evidence", seed_key) is None:
+        cache_evidence(doc, seed_key)
+    return doc
 
 
 def resolve_document(doc, source, directory, original, decision):
     blocks = [block for section in doc["sections"] for block in section["blocks"]]
     metadata, evidence, level = directory.identify(source, blocks, decision)
     doc.update({"metadata": metadata, "metadata_evidence": evidence, "academic_level": level})
+    legacy = doc.pop("tables", [])
+    if source.suffix.lower() == ".pdf":
+        doc["table_headings"] = list(pdf_headings(blocks))
+        flags = doc.get("extraction_flags", doc["review_flags"])
+        doc["extraction_flags"] = [flag for flag in flags if not flag.startswith((
+            "pdf_table_", "verify_pdf_table_continuation"))]
+    elif "table_headings" not in doc:
+        doc["table_headings"] = [label for table in legacy if "part" in table
+                                 and (label := word_heading(table["part"], table["rows"]))]
     return apply_document_policy(doc, source, blocks, original, decision)
 
 
@@ -452,10 +459,10 @@ def reuse_pair(output, old, same_bytes):
 
 
 def matching_signature(offerings_hash):
-    modules = ("syllabus_metadata.py", "course_offerings.py", "xlsx_rows.py")
+    modules = ("syllabus_metadata.py", "course_offerings.py", "xlsx_rows.py", "table_headings.py")
     code = b"".join(Path(__file__).with_name(name).read_bytes() for name in modules)
     functions = (resolve_document, apply_document_policy, is_board_of_regents, opening_lines,
-                 markdown, markdown_tables, fence, body_text)
+                 markdown, table_label, annotate_lines, fence, body_text)
     rules = "".join(inspect.getsource(function) for function in functions).encode()
     constants = [sorted(ACCEPTED_EXTRACTION_FLAGS), REGENTS_LABEL.pattern, REGENTS_TITLE.pattern, PUBLIC_TITLE.pattern]
     return sha256(code + rules + json_bytes(constants) + UNIT_KEY.read_bytes() + offerings_hash.encode()).hexdigest()
@@ -508,8 +515,19 @@ def save_pair(output, paths, doc, previous, version=None):
             for kind, leaf in paths.items()}
 
 
-def choose_sources(candidates, intake, prior, directory):
-    identities = {path: fingerprint_source(path) for path in candidates}
+def choose_sources(candidates, intake, prior, directory, verified_members):
+    identities = {}
+    reused = 0
+    for path in candidates:
+        verified = verified_members.get(path)
+        if verified and file_stamp(path) == verified[1]:
+            identities[path] = verified
+            reused += 1
+        else:
+            identity = fingerprint_source(path)
+            if verified and identity[0] != verified[0]:
+                raise OSError(f"Archive member changed after verification: {path.relative_to(intake)}")
+            identities[path] = identity
     fingerprints = {path: identity[0] for path, identity in identities.items()}
     groups = defaultdict(list)
     for path, fingerprint in fingerprints.items():
@@ -539,7 +557,7 @@ def choose_sources(candidates, intake, prior, directory):
                     FORMATS[path.suffix.lower()], spelling(source), source.as_posix())
 
         selected.add(min(copies, key=preference))
-    return [path for path in candidates if path in selected], identities
+    return [path for path in candidates if path in selected], identities, reused
 
 
 def retire_duplicate_pair(output, item, keeper):
@@ -592,7 +610,7 @@ def run(args):
     if not intake.is_dir():
         raise ValueError("Task 2 requires a semester intake folder.")
     code, semester = semester_code(intake, args.semester)
-    workbook = args.course_directory.resolve() if args.course_directory else course_directory_path(ROOT, semester)
+    workbook = args.course_directory.resolve() if args.course_directory else latest_course_directory(ROOT, semester)
     offerings = find_offerings(intake)
     offerings_hash, snapshot = offerings_snapshot(offerings)
     course_directory = CourseDirectory(workbook, semester, offerings, snapshot=snapshot)
@@ -604,9 +622,9 @@ def run(args):
     decisions = json.loads(DECISIONS.read_bytes())
     matching_recipe = matching_signature(offerings_hash)
     reader = Path(__file__).with_name("syllabus_formats.py").read_bytes()
-    section_schema = "".join(inspect.getsource(function) for function in (body_text, document_sections)).encode()
+    section_schema = ("".join(inspect.getsource(function) for function in (body_text, document_sections)).encode()
+                      + Path(__file__).with_name("table_headings.py").read_bytes())
     extraction_recipe = sha256(reader + section_schema + (ROOT / "requirements.txt").read_bytes()).hexdigest()
-    pdf_recipe = sha256(Path(__file__).with_name("pdf_tables.py").read_bytes()).hexdigest()
     with run_lock(work):
         if args.version and report.exists():
             raise FileExistsError(f"Versioned manifest already exists: {report}")
@@ -617,9 +635,9 @@ def run(args):
         journal = work / "archives.json"
         started = perf_counter()
         if args.metadata_only:
-            log, archives = (json.loads(journal.read_bytes()) if journal.is_file() else {}), []
+            log, archives, verified_members = (json.loads(journal.read_bytes()) if journal.is_file() else {}), [], {}
         else:
-            log, archives = expand_archives(intake, work, journal, args.clean_intake)
+            log, archives, verified_members = expand_archives(intake, work, journal, args.clean_intake)
         timings = {"archive": round(perf_counter() - started, 3)}
         origins = archive_origins(log)
         directories, paths = tree(intake)
@@ -629,7 +647,8 @@ def run(args):
                               key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
         if not source_files:
             raise ValueError("No supported syllabi found in the semester intake.")
-        candidates, identities = choose_sources(source_files, intake, prior, course_directory)
+        candidates, identities, reused_hashes = choose_sources(source_files, intake, prior, course_directory,
+                                                             verified_members)
         duplicates = {path.relative_to(intake).as_posix() for path in identities.keys() - set(candidates)}
         entries = [entry for entry in entries if entry["path"] not in duplicates]
         stem_counts = Counter(spelling(path.relative_to(intake).with_suffix("")) for path in candidates)
@@ -646,7 +665,7 @@ def run(args):
                 old = prior.get(rel, {})
                 fingerprint, stamp = identities[path]
                 try:
-                    if file_stamp(path) != stamp:
+                    if file_stamp(path) != stamp and fingerprint_source(path)[0] != fingerprint:
                         raise OSError("Source changed after duplicate detection.")
                     original = old.get("source", {})
                     same_bytes = original.get("sha256") == fingerprint
@@ -659,13 +678,14 @@ def run(args):
                         identity.update(origin)
                     decision = decisions.get(fingerprint)
                     match_key = sha256(json_bytes([matching_recipe, identity, decision])).hexdigest()
-                    extract_key = sha256(json_bytes([extraction_recipe, pdf_recipe if kind == ".pdf" else None,
+                    extract_key = sha256(json_bytes([extraction_recipe, kind, fingerprint])).hexdigest()
+                    legacy_key = sha256(json_bytes([LEGACY_TEXT_RECIPE, LEGACY_PDF_RECIPE if kind == ".pdf" else None,
                                                      kind, fingerprint])).hexdigest()
                     keys = {"match_key": match_key, "extract_key": extract_key}
                     verified = reuse_pair(output, old, same_bytes)
                     if args.metadata_only and not verified:
                         raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
-                    extraction_current = old.get("extract_key", extract_key) == extract_key
+                    extraction_current = old.get("extract_key", extract_key) in {extract_key, legacy_key}
                     if verified and not args.refresh and (extraction_current or args.metadata_only):
                         if not extraction_current:
                             keys["extract_key"] = old["extract_key"]
@@ -673,10 +693,11 @@ def run(args):
                             return {key: value for key, value in (old | {"status": "already_present"}).items()
                                     if key != "reason"}, None, "reused"
                         doc = reuse_metadata(output, old, source, course_directory, path, decision,
-                                             seed_key=extract_key if "extract_key" not in old else None)
+                                             seed_key=extract_key if old.get("extract_key") != extract_key else None)
                         doc["source"] = identity
                         return old | keys, doc, "rematched"
-                    doc, action = extract_file(path, source, course_directory, identity, decision, extract_key, args.refresh)
+                    doc, action = extract_file(path, source, course_directory, identity, decision, extract_key,
+                                               legacy_key, args.refresh)
                     return old | keys, doc, action
                 except Exception as error:
                     failed = old | {"source": old.get("source", {"path": rel, "sha256": fingerprint}),
@@ -742,6 +763,7 @@ def run(args):
                                  and doc["include_in_statistics"]]
         summary = {"documents": dict(Counter(doc["status"] for doc in documents)),
                    "processing": dict(actions),
+                   "archive_member_hashes_reused": reused_hashes,
                    "elapsed_seconds": timings,
                    "duplicate_intake_copies_omitted": len(duplicates),
                    "academic_levels": dict(Counter(doc["academic_level"] for doc in statistical_documents)),
