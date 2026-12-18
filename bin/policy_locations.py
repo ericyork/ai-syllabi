@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ROOT / 'data/policy-pages'
-VERSION = 2
+VERSION = 4
 
 
 def compact(text):
@@ -111,7 +111,7 @@ def word_map(doc, pdf, source):
 def is_heading(line):
     s=' '.join(line.split()).strip(': ')
     return bool(re.fullmatch(r'(?:generative )?(?:artificial intelligence|genai|AI)(?: \(gena[il]\))?(?: use| usage| policy)?|'
-        r'attendance|[il]owa state policies|table [0-9]+[.:] .+|academic (?:honesty|dishonesty|integrity|misconduct|integrity & consequences)|statement on the use of AI|'
+        r'attendance|[il]owa state policies|table [0-9]+[.:] .+|academic (?:honesty|dishonesty(?: policy)?|integrity|misconduct|integrity & consequences)|statement on the use of AI|'
         r'(?:important )?course policies(?: regarding the use of AI)?|student code of conduct|free expression|'
         r'what.s (?:not )?allowed.*|citing AI \(.*\)|privacy & data|accessibility statement|'
         r'statement on prep week|religious accommodations|mental health and wellbeing resources|'
@@ -210,6 +210,12 @@ def build(report, reviews):
             si,bi=p['si'],p['bi']
             b=j['sections'][si]['blocks'][bi]
             points=locate_pdf(b,p) if b.get('page') else word.get((si,bi),[])
+            children=p.get('outcome',{}).get('subitems',[])
+            for child in children:
+                key=child['si'],child['bi']
+                if j['sections'][key[0]]['blocks'][key[1]]['text'].rstrip()!=child['text'] or key not in word:
+                    raise ValueError('Unverified list continuation')
+                points.extend(word[key])
             decision,edit=reviews.get(p['id'],(None,{}))
             if edit.get('sourceLines'):
                 blocks={b.get('page'):b for section in j['sections'] for b in section['blocks']}
@@ -222,12 +228,29 @@ def build(report, reviews):
                     raise ValueError('Continuation differs from reviewed source')
                 points.append((page,row[2]))
             loc=display(points)
+            if p.get('scheduleRow'):
+                row=p['scheduleRow']
+                if row['text'] not in p['text'] or row['week'] not in row['text']:
+                    raise ValueError('Schedule row missing from source')
+                loc=f"p{b['page']}, table, {row['week']}"
+                points=[(b['page'],'table')]
             records[p['id']]={'loc':loc,'points':points,'path':str(pdf.relative_to(ROOT))}
+            for part in p['disclosure'].get('context',[]):
+                block=j['sections'][part['si']]['blocks'][part['bi']]
+                text=block['ocr']['text'] if part['origin']=='ocr' else block['text']
+                # The excerpt is in the same UTF-16 coordinate system as the JS extractor.
+                start=len(text.encode('utf-16-le')[:2*part['start']].decode('utf-16-le'))
+                if not text.startswith(part['text'],start):
+                    raise ValueError('Citation context differs from source')
+                segment={**part,'start':start,'end':start+len(part['text'])}
+                positions=locate_pdf(block,segment) if block.get('page') else word.get((part['si'],part['bi']),[])
+                records[p['id']].setdefault('context',[]).append(display(positions))
             if not points:
                 print('Check',d['course'],p['loc'],p['text'][:60])
             link=quote(str(pdf.relative_to(ROOT)))
             fragment=f'#page={points[0][0]}' if points else ''
-            index.append(f'- [**{loc}**](../{link}{fragment})  '+ ' '.join(edit.get('text',p['text']).split())[:90])
+            preview=edit.get('text',p.get('scheduleRow',{}).get('text',p.get('normalizedText',p['text'])))
+            index.append(f'- [**{loc}**](../{link}{fragment})  '+ ' '.join(preview.split())[:90])
         index.append('')
     return data,records,index
 

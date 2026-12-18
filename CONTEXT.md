@@ -107,3 +107,79 @@ MUSIC 3020 establishes AI citation requirements, AI use limits and AI detection.
 PSYCH 5600 establishes Unresolved template language and Potentially conflicting instructions. Save the evidence and related passage IDs while keeping the policy interpretation unresolved and the applicability of disclosure unclear.
 
 The Task 4 development queue is complete. STAT 5101 established Independent mastery, AI verification and AI use assessed. Keep rubric criteria distinct from disclosure instructions. Its page 12 policy is one section with four ordered evidence records. Full-document and unseen-source validation remain open.
+
+The five-case development check found all 12 reference policy bodies in the reviewed pilot. A fresh v14 pass with routing v5 retained the bodies but lost some Tags and an assignment role. Check pronoun-dependent objectives, OCR substitutions, lists, and alternatives in disclosure fields during further validation. See reports/F26-validation-five.md for the pending proposals. Keep the reviewed run frozen.
+
+Rule v15 and routing v6 address the five-case findings in a separate pilot output. Disclosure alternatives have their own search field. Promised assignment instructions without a separate resource have a guidance status. The recheck preserved all 12 policy bodies and recovered the reading, outcomes and dual role. PSYCH 6210 was saved with both new Tags. STAT 5101 p5, para8 was saved with Policy rationale and AI verification. The v15 review queue is empty. See reports/F26-validation-five-followup.md.
+
+The first additional 15-source development check covered 95 pages. All 25 reviewed policy passages matched their source pages. MUSIC 3020 repeats an annotated ChatGPT reference image on pp8 and 18 that is missing from extracted text. Figure handling and proposed Tag changes remain pending. See reports/F26-validation-batch1.md. Thirty development sources remain.
+
+MUSIC 3020 Figure 1 was approved as supporting policy evidence with AI citation requirements, AI disclosure and Disclosure example. Preserve one record for both appearances. An example alone does not establish a disclosure requirement.
+
+MUSIC 3020 p7, para8 and p17, para5 both carry AI use limits, Assignment-specific AI policy, AI detection and Policy rationale in addition to their original Tags. The detector sentence explains the appendix requirement.
+
+MUSIC 3020 p18, para1 was approved for AI prohibition, AI use limits and Disclosure example. Searching Disclosure example returns the paragraph introducing Figure 1 and the single figure record for both appearances.
+
+MUSIC 3020 rubric reminders at p11, para83 and p14, para87 have Assignment or task scope, Assignment-specific AI policy and AI use limits. Preserve the page 3 reference verbatim and flag the possible discrepancy separately because Word pagination can vary.
+
+MUSIC 3020 detection notices at p11, para84 and p15, para1 retain AI detection and now carry Assignment-specific AI policy with Assignment or task scope based on the two rubrics.
+
+GEOL 1000L p4, para7 – p5, para1 now carries Examples of acceptable use for brainstorming, concept development and iterations. The two fragments remain one Hybrid policy (Samples 3 and 4).
+
+BIOL 3150 p11, para1 uses Assignment instructions referenced without URL. The university misconduct policy reference remains searchable as AI-related misconduct reference. It does not establish separate external AI guidance.
+
+MATH/STAT 5540 p1, para13 – p2, para2 is one General integrity passage, excluded from AI Policies. The raw PDF text remains intact. Both source IDs and approved PDF line ranges are preserved.
+
+Batch 2 checked 15 distinct development sources across 162 pages, including a seven-page scan. All 18 reviewed policy passages matched. Seven courses have pending questions, starting with the indirect ADVRT 4340 consequence warning. See reports/F26-validation-batch2.md. There are 15 development sources left before unseen validation.
+
+ADVRT 4340 p4, para10 refers back to the AI prohibition in para9. Save the warning as a linked AI-related misconduct reference with AI-related consequences, preserving the uncertainty about penalties. The pp7–8 statement stays general. Page 9, para2 carries Examples of prohibited use.
+
+CHEM 1630L and CHEM 1670L each retain both prohibition passages. Both pairs carry Potentially conflicting instructions and reciprocal evidence IDs within the course. The differing thresholds and assigned-group language remain unresolved.
+
+STAT 3201 p4, para6 is a general integrity rule about sharing assignment solutions. The approved text supplements the frozen detector output and remains outside AI Policies.
+
+ANTHR 5030 p5, para3 retains “should not” with Examples of prohibited use, alongside Examples of acceptable use and AI verification. The cross-page paragraph retains assignment-dependent disclosure and now has Assignment instructions referenced without URL.
+
+CHIN 2010 p13, para4 carries Policy rationale for language learning through independent practice and accurate assessment of proficiency. The original graded-work restriction remains intact.
+
+BIOL 1110 p6, para6 carries Policy rationale for personal reflection and career exploration. All seven Batch 2 decisions are saved. Full-document checks cover 35 of 50 development sources.
+
+Batch 3 completes source reading for 50 of 50 development documents. The final 15 cover 202 pages and 113 reviewed records. Seven courses have pending proposals, starting with ASL 1010. Keep them separate from approved decisions. Both PSYCH 5600 LLM readings are retained. Keep the ENGL 5000 OCR defects visible. Unseen controls still need testing before reporting counts.
+
+ASL 1010 p12, paras 2 and 5 now reference assignment instructions without a URL. Para2 has assignment scope and Assignment-specific AI policy, para3 has Independent mastery and para5 has Resolve uncertainty. Six Batch 3 courses remain.
+
+ENGL 2500 p15, para2 and p29, para2 both carry Assignment-specific AI policy. The second occurrence retains the academic misconduct URL in the source text. Five Batch 3 courses remain.
+
+FRNCH 3010 p14, para6 has Examples of prohibited use. All three paragraphs at p15, paras 2–4 have Policy rationale. Routing v7 adds para3 once as supporting context linked to both neighbors. Four Batch 3 courses remain.
+
+ARTH/FRNCH/WFS 2370 p12, paras 4–5 have prohibited and acceptable examples respectively. Policy rationale spans p12, para6 through p13, para2 with the middle paragraph saved as supporting context. Moralizing remains on p13, para3 for misrepresentation and harm to trust. Three Batch 3 courses remain.
+
+STAT 5101 section 04 requires AI for finding a dataset. The reviewed p3, para6 and p4, para1 exclude running matter and preserve the original text. AI use required, Assignment-specific AI policy and AI verification were added respectively at p3, para6 and p4, paras 1–2.
+
+STAT 5101 p4, paras 6, 9 and 10 saved. The repeated heading was removed from reviewed para6 with sourceText preserved. Rationale, mastery, verification, acceptable examples and assignment-specific Tags verified in the workbook.
+
+STAT 5101 p5, para2 requires correcting and explaining any AI errors found. Para3 requires a complete prompt log including unsuccessful attempts. Both records have assignment scope. Completeness is optional and searchable, with blanks left for unreviewed or unspecified cases.
+
+STAT 5101 p5, paras 4–6 saved with the shared heading as metadata. The reviewed AI use limits Tag includes the restriction to methods already taught.
+
+STAT 5101 p6, para10 is a rubric criterion under AI Policies only. Para2 supports the preceding cross-page explanation and para11 supports rubric item 7. Routing v8 retains these links without attaching the following section.
+
+STAT 5101 p6, para14 saved with Use This Opportunity to Learn as heading metadata and AI prohibition, Pedagogical guidance and AI verification. The team project ban at p9, para10 now includes Policy rationale and Independent mastery.
+
+STAT 5101 review complete. P12, paras 2 and 4 reference assignment instructions without a URL. Para2 adds Independent mastery and para4 replaces External AI guidance with Assignment-specific AI policy. Para5 retains the unfetched Canvas link. Two Batch 3 courses remain.
+
+IE/STAT 3610 p16, para3 adds Examples of acceptable use and para4 adds AI verification. The required disclosure format is Short statement. The Project Guide reference remains unconfirmed. Only BBMB 4110 remains in Batch 3.
+
+Batch 3 complete. BBMB 4110 p5 has an unnumbered Academic Dishonesty Policy heading and four numbered paragraphs under General integrity. Locator v4 recognizes that heading. All 50 development sources have been checked, with no pilot review items pending. Independent unseen validation and external guidance retrieval remain open.
+
+The Fall 2026 sample report groups reviewed passages into the four AI-related Categories, with Policy first. Its formatting follows the reconciled workbook. Records can appear on multiple tabs. No new analysis ratings were assigned.
+
+The revised sample report uses the reconciled workbook’s unit and course borders, blank rows and outer columns, with sparse fields at the right. All 154 category rows retain their values.
+
+The sample report uses the user-edited Policy header and column widths. Template? is a strict above-90% full-passage wording comparison, separate from reviewed match annotations. No source classifications changed.
+
+The Template column shows the number or No followed by the closest match percentage in parentheses. Use unrounded scores for the strict threshold.
+
+The sample report now shows the nearest template number at 10% similarity or higher and No below 10%, with percentages in both cases. This supersedes the previous 90% rule.
+
+The local save point pairs the v15 validation changes with a private checkpoint of the sample workbook, builder, matching inputs and SQLite review decisions. The next research step is unseen validation.

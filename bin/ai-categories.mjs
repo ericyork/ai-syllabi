@@ -7,14 +7,14 @@ export const categories={
   reading:'AI-related readings',assignment:'Assignments about or with AI',
   outcome:'AI as part of the course outcomes',policy:'AI Policies'
 };
-const routingVersion=5;
+const routingVersion=8;
 const contextLabels=new Set(['AI-related activity','AI-related reading','AI as subject matter',
   'Ambiguous AI mention','General academic integrity','Indirect language','Unused template instructions']);
 
 export function route(raw,decision,edit={}){
   const p={...raw,...edit};
   const {text,labels}=p;
-  const s=text.replace(/\s+/g,' ').trim();
+  const s=(edit.text??p.normalizedText??text).replace(/\s+/g,' ').trim();
   const roles=[];
   const discussion=/complete .{0,80}discussion and AI .{0,80}discussion/i.test(s);
   const scheduled=/calendar|schedule/i.test(p.heading??'');
@@ -27,13 +27,13 @@ export function route(raw,decision,edit={}){
   if(assignment)roles.push(categories.assignment);
   if(!discussion&&labels.includes('AI-related reading'))roles.push(categories.reading);
   const introductory=/this course will \(re\)introduce you to generative AI/i.test(s);
-  if(introductory||/^(?:\d+\. )?ability to .*AI-generated/i.test(s)||
+  if(p.outcome||introductory||/^(?:\d+\. )?ability to .*AI-generated/i.test(s)||
     /(?:learning|course) (objectives|outcomes)/i.test(p.heading??'')&&/^(identify|recognize|describe|analyze|evaluate|explain|use|apply|understand|compare)\b/i.test(s))
-    roles.push(categories.outcome);
+    if(!(decision==='save'&&edit.rubricCriterion===true))roles.push(categories.outcome);
 
   const general=labels.includes('General academic integrity');
   const linkOnly=labels.length===1&&labels.includes('External AI guidance')&&/^(?:[ABCDF][+-]? \d+%|.*Grade Range$)/.test(s);
-  const topic=(scheduled&&s.length<65&&!/use AI|no AI|allow|permit|prohibit/i.test(s))||/\bgen[- ]Al\b/i.test(s);
+  const topic=(scheduled&&s.length<65&&!/use AI|no AI|allow|permit|prohibit/i.test(s))||/\bgen[- ]Al\b/i.test(text);
   const possible=p.review&&!roles.length&&!general&&!topic&&!linkOnly;
   if(decision==='save'||(decision!=='remove'&&(p.policy||possible)))roles.push(categories.policy);
   const record={categories:roles};
@@ -42,6 +42,9 @@ export function route(raw,decision,edit={}){
   if(!roles.length)record.context=general?'General integrity':linkOnly?'Check link context':'Other mentions';
   if(roles.includes(categories.policy)){
     record.tags=edit.tags??labels.filter(l=>!contextLabels.has(l));
+    // Keep explicit corrections and add newly recognized verification evidence.
+    if(raw.assignmentReference&&raw.labels.includes('AI verification')&&!record.tags.includes('AI verification'))
+      record.tags=[...record.tags,'AI verification'];
     const privacyTag='Data privacy and confidentiality';
     if(!decision&&p.policy&&!record.tags.includes(privacyTag)&&restrictsData(text))
       record.tags=[...record.tags,privacyTag];
@@ -57,14 +60,17 @@ export function joinReviewed(passages){
   const rows=[];
   for(const p of passages){
     const first=rows.at(-1);
+    const integrity=first?.context==='General integrity'&&p.context==='General integrity'&&
+      first.policyDecision==='remove'&&p.policyDecision==='remove';
     if(!p.continues || first?.id!==p.continues || first?.continuedBy!==p.id ||
-       first.policyDecision!=='save'||p.policyDecision!=='save'){
+       (!integrity&&(first.policyDecision!=='save'||p.policyDecision!=='save'))){
       rows.push(p);
       continue;
     }
     const parts=[first,p].map(({id,loc,si,bi,page,start,end,origin,text})=>
       ({id,loc,si,bi,page,start,end,origin,text}));
     rows[rows.length-1]={...first,parts,loc:first.loc+' – '+p.loc,
+      ...(p.tags?.includes('AI verification')?{tags:[...new Set([...first.tags,'AI verification'])]}:{}),
       text:first.text+'\n'+p.text,links:[...(first.links??[]),...(p.links??[])]};
   }
   return rows;
@@ -97,6 +103,54 @@ export function attachHeadings(rows){
     {...row,policyHeading:links.get(row.id)}:row);
 }
 
+// An image can occur multiple times without a corresponding extracted text block.
+export function attachReviewedFigures(results, decisions){
+  const docs=new Map(results.map(d=>[d.id,d]));
+  for(const {id,decision,correction} of decisions){
+    if(decision!=='save'||!correction)continue;
+    const {figure,sourceId,tags,disclosure,scope}=JSON.parse(correction);
+    const doc=docs.get(sourceId);
+    if(!figure||!doc||doc.passages.some(p=>p.id===id))continue;
+    const related=doc.passages.filter(p=>figure.related.includes(p.id));
+    doc.passages.push({id,figure,origin:'Reviewed figure',loc:figure.locations.join(' / '),
+      text:[figure.caption,figure.example,...figure.annotations].join('\n'),
+      categories:[categories.policy],policyDecision:'save',policy:true,tags,scope,disclosure,
+      review:'',reviewNote:'Supporting example. Related instructions at '+(related.map(p=>p.loc).join(' and ')||'locations pending review')+'.',
+      guidance:'No reference detected',links:[]});
+  }
+}
+
+// Include approved integrity text omitted by detection without changing the frozen run.
+export function attachReviewedIntegrity(results,decisions){
+  const docs=new Map(results.map(d=>[d.id,d]));
+  for(const {id,decision,correction} of decisions){
+    if(decision!=='remove'||!correction)continue;
+    const {sourceId,integrityPassage:p}=JSON.parse(correction);
+    const doc=docs.get(sourceId);
+    if(!doc||!p||doc.passages.some(q=>q.id===id||
+      (q.context==='General integrity'&&q.si===p.si&&q.bi===p.bi&&q.text.includes(p.text))))continue;
+    const at=doc.passages.findIndex(q=>q.si>p.si||q.si===p.si&&(q.bi>p.bi||q.bi===p.bi&&q.start>p.start));
+    doc.passages.splice(at<0?doc.passages.length:at,0,{...p,id,categories:[],context:'General integrity',policyDecision:decision});
+  }
+}
+
+// Keep reviewed supporting prose linked to one preceding passage or two surrounding passages.
+export function attachReviewedContext(results,decisions){
+  const docs=new Map(results.map(d=>[d.id,d]));
+  for(const {id,decision,correction} of decisions){
+    if(decision!=='save'||!correction)continue;
+    const {sourceId,supportingPassage:p,tags}=JSON.parse(correction);
+    const rows=docs.get(sourceId)?.passages;
+    if(!p||!rows||rows.some(q=>q.id===id||q.si===p.si&&q.bi===p.bi&&q.text.includes(p.text)))continue;
+    const [left,right]=p.related.map(key=>rows.findIndex(q=>q.id===key&&q.policy));
+    if(left<0||!(p.related.length===1||p.related.length===2&&right===left+1))continue;
+    rows.splice(left+1,0,{...p,id,tags,categories:[categories.policy],policy:true,policyDecision:decision,
+      scope:'Supporting context',review:'',guidance:'No reference detected',
+      disclosure:{status:'Not stated',methods:[],formats:[],wording:[]},
+      reviewNote:'Supporting context for '+rows[left].loc+(right===undefined?'':' and '+rows[right].loc)+'.'});
+  }
+}
+
 // Read the frozen run and overlay the latest human decisions without rewriting evidence.
 export function loadEvidence(path,persist=false){
   const report=JSON.parse(readFileSync(path));
@@ -104,13 +158,42 @@ export function loadEvidence(path,persist=false){
   const db=new DatabaseSync('data/corpus.sqlite3',{readOnly:!persist});
   try{
     const decisions=new Map(db.prepare('SELECT id,decision,correction FROM policy_reviews').all().map(r=>[r.id,r]));
-    const locations=new Map(db.prepare('SELECT id,location FROM policy_locations WHERE run=?').all(run).map(r=>[r.id,r.location]));
+    const mapped=db.prepare('SELECT id,location,details FROM policy_locations WHERE run=?').all(run);
+    const locations=new Map(mapped.map(r=>[r.id,r.location]));
+    const details=new Map(mapped.map(r=>[r.id,JSON.parse(r.details)]));
     for(const d of results)d.passages=attachHeadings(joinReviewed(d.passages.map(raw=>{
       const row=decisions.get(raw.id),edit=JSON.parse(row?.correction??'{}');
       const {labels,policy,scope,disclosure,guidance,review,...common}={...raw,...edit};
-      return {...common,loc:locations.get(raw.id)??'Location needs review',...route(raw,row?.decision,edit)};
+      const loc=locations.get(raw.id)??'Location needs review';
+      const p={...common,loc,...route(raw,row?.decision,edit)};
+      if(!edit.text){
+        if(raw.outcome?.subitems)p.text=[raw.text,...raw.outcome.subitems.map(t=>t.text)].join('\n');
+        if(raw.normalizedText)p.text=raw.normalizedText;
+        if(raw.scheduleRow)p.text=raw.scheduleRow.text;
+        if(p.text!==raw.text)p.sourceText=raw.text;
+      }
+      if(raw.outcome?.antecedent)p.note='Refers to '+raw.outcome.antecedent.text;
+      if(raw.scheduleRow?.activity)p.note=[raw.scheduleRow.activity,raw.scheduleRow.deadline].join('\n');
+      if(raw.scheduleDate)p.note='Scheduled '+raw.scheduleDate;
+      if(raw.schedule)p.note=raw.schedule.map(t=>'p'+t.page+', '+t.date+' — '+t.citation).join(' / ');
+      if(p.disclosure?.context){
+        const context=p.disclosure.context.map((part,i)=>({
+          ...part,loc:details.get(raw.id)?.context?.[i]??'Location needs review'
+        }));
+        p.disclosure={...p.disclosure,context};
+      }
+      if(raw.disclosure.placementId&&p.disclosure){
+        const placement=locations.get(raw.disclosure.placementId);
+        if(placement)p.disclosure={...p.disclosure,placement};
+      }
+      return p;
     })));
-    report.routingVersion=routingVersion;
+    if(report.version>=15){
+      attachReviewedIntegrity(results,decisions.values());
+      attachReviewedContext(results,decisions.values());
+      attachReviewedFigures(results,decisions.values());
+    }
+    report.routingVersion=report.version>=15?routingVersion:5;
     if(persist){
       const file=path.replace(/\.json$/,'.categories.json');
       assert.notEqual(file,path);
