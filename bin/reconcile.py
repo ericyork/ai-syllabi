@@ -17,11 +17,11 @@ from output_archive import (
     REPORT_ARCHIVE, archive_coverage_reports, archive_workbooks, archived_workbook, generated_files,
     publication_version,
 )
-from reconcile_workbook import build_workbook, cancelled_status, coverage_status
+from reconcile_workbook import build_workbook, coverage_status, verify_off_roster
 from syllabus_metadata import CourseDirectory, normalize_section
 
 
-RULESET_VERSION = 5
+RULESET_VERSION = 7
 
 
 def cover_discussions(matched, directory_rows):
@@ -76,7 +76,7 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
         raise ValueError("Task 2 has duplicate copies awaiting review.")
 
     matched, outside = defaultdict(list), defaultdict(list)
-    cancelled = {}
+    cancelled, outside_las = {}, {}
     unknown, review = [], []
     seen = set()
     term = manifest["semester"]
@@ -120,6 +120,9 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
         directed = decision.get("coverage_by_user_direction", {})
         source = {"path": doc["source"]["path"], "sha256": doc["source"]["sha256"],
                   "json": artifact["path"], "markdown": markdown["path"]}
+        outside_las_only = decision.get("off_roster_status") == "OutsideLAS"
+        if outside_las_only and (evidence["directory_matches"] or not evidence.get("confirmed_outside_offerings")):
+            raise ValueError(f"Review OutsideLAS decision against the current roster: {source['path']}")
         for row in evidence["directory_matches"]:
             if row not in directory.rows.get(row["Course"], []):
                 raise ValueError(f"Confirmed row differs from Workday: {row['Course']}-{row['Section']}")
@@ -135,6 +138,18 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
             if note := decision.get("off_roster_review_note"):
                 record["off_roster_review_note"] = note
             outside[course].append(record)
+            if outside_las_only:
+                details = decision["outside_las_details"]
+                row = {"Owning Unit": "", "Course": course, "Section": "", "Section Title": "",
+                       "Instructor": "", "Format": "", "Delivery": "", "Meeting Type": "",
+                       "Meeting Pattern": "", "Semester": semester, "Enrolled": ""}
+                for field in ("Section", "Section Title", "Instructor", "Meeting Pattern"):
+                    row[field] = details.get(field, "")
+                key = course, normalize_section(row["Section"])
+                group = outside_las.setdefault(key, row | {"syllabi": []})
+                if any(group[field] != value for field, value in row.items()):
+                    raise ValueError(f"Conflicting OutsideLAS details for {key}")
+                group["syllabi"].append(source)
             if not equivalents and decision.get("off_roster_status") == "cancelled":
                 for row in cancelled_syllabus_rows(course, doc, roster_units):
                     key = row["Course"], normalize_section(row["Section"])
@@ -162,6 +177,7 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
             "confirmed_syllabus_codes_outside_workday": [
                 {"course": course, "syllabi": outside[course]} for course in sorted(outside)],
             "cancelled_sections": [cancelled[key] for key in sorted(cancelled)],
+            "outside_las_sections": [outside_las[key] for key in sorted(outside_las)],
             "section_unknown": unknown, "needs_review": review}
 
 
@@ -183,6 +199,12 @@ def save_output(output, content, preserve=False):
         staged.unlink(missing_ok=True)
 
 
+def reporting_label(code, name):
+    title = name.removeprefix(f"{code} - ").removesuffix(" Department").removesuffix(" - S")
+    title = title.replace(" And ", " and ").replace("Womens ", "Women’s ")
+    return f"**{code}** ({title})"
+
+
 def markdown_report(result, manifest, workbook, destination, *, offered=None):
     if offered is None:
         _, offered, _ = load_offerings(Path(result["workday_source"]))
@@ -197,15 +219,16 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
         totals[level].add(section.course)
 
     sorted_units = sorted(by_unit, key=str.casefold)
-    department_codes = {code for name, code in units.items() if name.endswith(" Department")}
+    unit_names = {units[row.unit]: row.unit for row in offered}
     departments, programs, partial = [], [], []
     for unit in sorted_units:
         undergraduate, graduate = by_unit[unit]
         courses = undergraduate | graduate
         count = len(courses & covered)
         if 100 * count < 5 * len(courses):
-            group = departments if unit in department_codes else programs
-            group.append(unit)
+            name = unit_names[unit]
+            group = departments if name.endswith(" Department") else programs
+            group.append(reporting_label(unit, name))
             if count:
                 partial.append(f"{unit} ({count:,} of {len(courses):,}, {count / len(courses):.1%})")
 
@@ -262,6 +285,11 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
     if cancelled := result.get("cancelled_sections"):
         lines.insert(lines.index("", 4), f"- **{len(cancelled):,} cancelled sections with copied syllabi** are on the "
                      "**Cancelled** tab. These rows are outside the Workday coverage figures.")
+    if extra := result.get("outside_las_sections"):
+        documents = {source["sha256"] for row in extra for source in row["syllabi"]}
+        lines.insert(lines.index("", 4), f"- **OutsideLAS** lists {len(extra)} course rows from "
+                     f"{len(documents)} documents outside the LAS roster. "
+                     "They are excluded from course and section coverage.")
     lines.extend(f"| {unit} | {coverage(by_unit[unit][0])} | {coverage(by_unit[unit][1])} |"
                  for unit in sorted_units)
     lines.extend([f"| **Total** | **{coverage(totals[0])}** | **{coverage(totals[1])}** |", "",
@@ -290,7 +318,7 @@ def markdown_report(result, manifest, workbook, destination, *, offered=None):
     lines.extend(["", "## Exceptions and completion", "",
                   f"- **{accepted:,}** syllabi have at least one accepted section unknown.",
                   f"- **{missing:,}** missing Markdown–JSON pairs and **{len(result['needs_review']):,}** open review items.",
-                  f"- Task 2 consolidated {manifest['summary']['duplicate_intake_copies_omitted']:,} byte-identical intake copies. Board of Regents versions are excluded from coverage and syllabus statistics."])
+                  f"- Task 2 consolidated {manifest['summary']['duplicate_intake_copies_omitted']:,} byte-identical intake copies. Board of Regents versions and designated supplements are excluded from coverage and syllabus statistics."])
     if pending:
         lines.insert(-2, f"- **{pending:,}** syllabi have new section unknowns pending review.")
     if result["needs_review"]:
@@ -352,9 +380,7 @@ def main():
         if ({key for key, value in status.items() if value == "Yes"} != sections
                 or status.keys() != {(row.course, normalize_section(row.section)) for row in offered}):
             parser.error("The reconcile workbook differs from the current confirmed matches. Run full reconciliation first.")
-        expected_cancelled = {(row["Course"], normalize_section(row["Section"])) for row in result["cancelled_sections"]}
-        if cancelled_status(workbook.read_bytes()) != expected_cancelled:
-            parser.error("The Cancelled worksheet differs from the saved decisions. Run full reconciliation first.")
+        verify_off_roster(workbook.read_bytes(), result["cancelled_sections"], result["outside_las_sections"])
         result["copy_status"] = {"yes": len(sections), "no": len(status) - len(sections), "workbook": str(workbook)}
         save_output(markdown, markdown_report(result, manifest, workbook, markdown, offered=offered).encode(),
                     preserve=bool(suffix))
@@ -365,7 +391,8 @@ def main():
     if workbook.with_name("~$" + workbook.name).exists():
         parser.error(f"Close the output workbook in Excel before replacing it: {workbook}")
     processed = archived_workbook(Path(manifest["course_directory"]))
-    workbook_data, count = build_workbook(processed, sections, result["cancelled_sections"])
+    workbook_data, count = build_workbook(
+        processed, sections, result["cancelled_sections"], result["outside_las_sections"])
     result["copy_status"] = {"yes": len(sections), "no": count - len(sections), "workbook": str(workbook)}
     result["coverage_report"] = str(markdown)
     prose = markdown_report(result, manifest, workbook, markdown, offered=offered)

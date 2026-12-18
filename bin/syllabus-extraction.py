@@ -354,7 +354,13 @@ def is_board_of_regents(source, blocks):
 def apply_document_policy(doc, source, blocks, original, decision=None):
     bor = is_board_of_regents(source, blocks)
     doc["syllabus_type"] = "board_of_regents" if bor else "standard"
-    doc["include_in_statistics"] = not bor
+    parent = (decision or {}).get("supplement_to")
+    if parent:
+        doc["syllabus_type"] = "supplement"
+        doc["supplement_to"] = parent
+    else:
+        doc.pop("supplement_to", None)
+    doc["include_in_statistics"] = not (bor or parent)
     extraction_flags = doc.get("extraction_flags", doc["review_flags"])
     doc["extraction_flags"] = extraction_flags
     accepted = ACCEPTED_EXTRACTION_FLAGS.copy()
@@ -377,7 +383,7 @@ def apply_document_policy(doc, source, blocks, original, decision=None):
                     "status": "verified" if coverage >= 0.95 else "needs_review"}
         if doc.get("legacy_word_verification", {}).get("status") == "verified":
             accepted.update({"legacy_text_comparison_needs_review", "legacy_text_comparison_unavailable"})
-    if bor:
+    if not doc["include_in_statistics"]:
         evidence = doc["metadata_evidence"]
         for key in ("directory_candidates", "unmatched_courses", "unmatched_sections",
                     "sections_unconfirmed_for", "section_instructor_conflicts"):

@@ -68,6 +68,42 @@ The December 15 Criminal Justice and Sociology intake added 39 syllabi. The user
 
 ## December 17 restart
 
-The latest verified Fall 2026 run remains December 15 at 10:53 a.m. It has 891 verified syllabus pairs, 851 reporting-eligible syllabi, 1,656 covered Workday sections across 580 courses, and no unresolved syllabi, unknown sections, or open reconciliation items. The report links all 28 off-roster codes to canonical Markdown and original intake files. Eleven codes have Workday equivalents already counted under the roster code. The user directed that the other 17 codes be filed on **Cancelled**, which has 20 syllabus section rows with bold numeric zero enrollment and a copied status. The rows preserve the syllabus and any reviewed or inferred field values. Workday coverage excludes them.
+Before the December 17 intake, the verified Fall 2026 run was December 15 at 10:53 a.m. It has 891 verified syllabus pairs, 851 reporting-eligible syllabi, 1,656 covered Workday sections across 580 courses, and no unresolved syllabi, unknown sections, or open reconciliation items. The report links all 28 off-roster codes to canonical Markdown and original intake files. Eleven codes have Workday equivalents already counted under the roster code. The user directed that the other 17 codes be filed on **Cancelled**, which has 20 syllabus section rows with bold numeric zero enrollment and a copied status. The rows preserve the syllabus and any reviewed or inferred field values. Workday coverage excludes them.
 
 The incremental workflow publishes the current workbooks and Markdown coverage report under `cannonicalF26/` and moves superseded exports into its archive folders after read-back verification. The active phase is ingestion, extraction, and evidence organization. The historical policy-passage workbook queue is still paused at ADVRT 3340. See [HANDOFF.md](HANDOFF.md) for the restart paths and branch state.
+
+## December 17 BBMB and genetics intake
+
+The snapshot now separates departments and programs below 5% course coverage and identifies partial coverage. The 12:50 p.m. run verified 937 pairs after adding 46 unique documents from 48 incoming files. Two new Board of Regents documents were excluded. The current 895 reporting records include a BCBIO 4900 sample agreement alongside its course document. Coverage is 1,685 sections across 604 courses. All extraction flags are clear after a targeted LibreOffice retry. The 12:52 p.m. run applied both approved section decisions for GEN 1100 and BBMB 3120, bringing coverage to 1,687 sections and 605 courses. Twelve metadata cases remain open. See HANDOFF.md for review evidence and current output links.
+
+The December 17 12:57 p.m. run introduced **OutsideLAS** under Task 3 ruleset v6. GENET 5910 and GENET 6920 are absent from the LAS roster. Keep their three graduate documents and group both 6920 sources under 01. Leave the 5910 section and both enrollments blank. The extracted text, four Workday tabs and Cancelled tab matched the previous run. Coverage remains 605 courses and 1,687 sections. Nine review cases remain.
+
+The 1:02 p.m. run added seven BBMB syllabi to OutsideLAS. Ownership remains unconfirmed. The BCB/BBMB 5920 syllabus supports two codes and counts as one document. All source text and Workday coverage stayed unchanged. GEN 6990 and GDCB 6900 remain open.
+
+The December 17 1:03 p.m. run closed the batch. The user confirmed GEN 6990 as BBMB 6990-06 and GDCB 6900 as GDCB 6960-01, both graduate. Ruleset v7 preserves the BCBIO 4900 agreement as a supplement linked to its parent by source hash and excludes it from review and counts. The parent alone covers section 01. Only three pairs changed and the extracted texts were verified unchanged. Of 937 pairs, 894 syllabi count (805 undergraduate and 89 graduate). Workday coverage reached 1,689 sections across 607 courses with no open items.
+
+## December 17 policy evidence pilot
+
+The user approved starting Task 4 with a 50-syllabus development sample. Store all overlapping passage classifications for later searches. Distinguish AI use rules from subject matter, readings and activities, and AI-specific misconduct from general integrity. Capture disclosure requirements, methods, formats and verbatim wording, distinguishing silence from an express waiver. Use the August 2026 template for later comparison. Verbatim includes formatting changes and Independent absorbs unresolved cases with uncertainty retained. Stance uses five points and detail uses Low, Medium and High. Defer common-language and exemplar work until Tasks 4–7 are complete. The eventual matrix has three detail rows and five stance columns. See docs/workflow.md for the contract and validation plan.
+
+For policy review, show page and paragraph within that page for both Word and PDF. Exclude headings and blank lines. Use the saved LibreOffice render for reproducible Word pagination and preserve the underlying evidence identifiers separately.
+
+The four AI-related Categories are AI-related readings, Assignments about or with AI, AI as part of the course outcomes and AI Policies. Preserve scheduled assignments and recheck earlier removals for other uses. A removal applies to Policies only. The classifications attached to a policy are now Tags. Develop the detailed schema only for Policies for now. Retain the other categories with shared evidence fields until their schemas are designed.
+
+GEOL 1000L established how to handle a single policy split across pages. Keep both original fragments and IDs, show one reviewed policy with the location range, and include the continuation in disclosure wording.
+
+RUS 3700 p11, para4 establishes the Tag **Openness to policy revision** for expressed willingness to reconsider AI rules. It can coexist with Policy rationale.
+
+INTST 2350 establishes the treatment of standalone policy headings. Preserve them as searchable structural metadata attached to the relevant passages and exclude them as independent policy records.
+
+FRNCH 3010 establishes two policy Tags. Examples of acceptable use identifies concrete permitted practices. Pedagogical guidance captures advice on how to use AI to support learning. They can coexist with Policy rationale.
+
+IE 3610 / STAT 3610 establishes the Data privacy and confidentiality Tag for restrictions on sharing client, personal, proprietary or otherwise protected information with AI tools.
+
+LING 6300 / ENGL 6300 establishes Examples of prohibited use for specific restricted activities. A single policy can have both example Tags and also document an assignment. Preserve the raw OCR alongside reviewed corrections.
+
+MUSIC 3020 establishes AI citation requirements, AI use limits and AI detection. Keep formal citation distinct from disclosure. An optional appendix and required APA references can apply to different parts of a course.
+
+PSYCH 5600 establishes Unresolved template language and Potentially conflicting instructions. Save the evidence and related passage IDs while keeping the policy interpretation unresolved and the applicability of disclosure unclear.
+
+The Task 4 development queue is complete. STAT 5101 established Independent mastery, AI verification and AI use assessed. Keep rubric criteria distinct from disclosure instructions. Its page 12 policy is one section with four ordered evidence records. Full-document and unseen-source validation remain open.

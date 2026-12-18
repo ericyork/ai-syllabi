@@ -1535,5 +1535,204 @@
       "Format": "Experiential",
       "Meeting Pattern": "MT | 5:30–7:00 PM"
     }
+  },
+  "e98bcfbf53ed9b1fb1f77bc72a677fa0517aa808541c4debd8ff97b2637c8b94": {
+    "primary_course": "GEN 1100",
+    "courses_covered": [
+      "GEN 1100"
+    ],
+    "sections": {
+      "GEN 1100": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed section 01 by instructor and Tuesday meeting time. The filename v2 indicates a document version."
+  },
+  "d95f6ab01790697012882e463c730d65e00896d2c4de23e931fe24e69e092d32": {
+    "primary_course": "BBMB 3120",
+    "courses_covered": [
+      "BBMB 3120"
+    ],
+    "sections": {
+      "BBMB 3120": [
+        "01",
+        "A"
+      ]
+    },
+    "reason": "User confirmed the Tuesday lecture and Thursday laboratory by instructor and both meeting times."
+  },
+  "880cae0e63d07fa7a0874c70927560c94033f3a6eafd5ba9ea0404016928faf2": {
+    "primary_course": "GENET 5910",
+    "courses_covered": [
+      "GENET 5910"
+    ],
+    "reason": "User approved OutsideLAS for the Fall 2026 GENET documents. Section unspecified.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section Title": "Workshop in Genetics",
+      "Instructor": "Otibhor Pamela Odia",
+      "Meeting Pattern": "M | 3:20 PM - 5:10 PM"
+    }
+  },
+  "9ba4a33c157e8dd672ecb29629fbad457f13a1bd06dce0f569ca9f5980c3a734": {
+    "primary_course": "GENET 6920",
+    "courses_covered": [
+      "GENET 6920"
+    ],
+    "reason": "User approved OutsideLAS for the Fall 2026 GENET documents. The two documents describe one offering. Section 01 comes from the Bassham-Yu filename.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section": "01",
+      "Section Title": "Conceptual Foundations of Genetics",
+      "Instructor": "Diane Bassham · Jianming Yu",
+      "Meeting Pattern": "W | 12:05 PM - 12:55 PM"
+    }
+  },
+  "4a950be4239f5259d3c0741557bb62e6474bace9c5f629ffcdc23808e7e20e13": {
+    "primary_course": "GENET 6920",
+    "courses_covered": [
+      "GENET 6920"
+    ],
+    "reason": "User approved OutsideLAS for the Fall 2026 GENET documents. The two documents describe one offering. Section 01 comes from the Bassham-Yu filename.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section": "01",
+      "Section Title": "Conceptual Foundations of Genetics",
+      "Instructor": "Diane Bassham · Jianming Yu",
+      "Meeting Pattern": "W | 12:05 PM - 12:55 PM"
+    }
+  },
+  "930b85f60bf8044f6a72161bcaa18e49fd63418c7064dad86b3394d8ce934a6b": {
+    "primary_course": "BBMB 2210",
+    "courses_covered": [
+      "BBMB 2210"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section Title": "Structure and Reactions in Biochemical Processes",
+      "Instructor": "Michael Shogren-Knaak",
+      "Section": "01",
+      "Meeting Pattern": "MWF | 3:20-4:10"
+    }
+  },
+  "157c06494aeb86c454cc3887b249f4d3b652599b5627f6fcc3cfa960daf090f9": {
+    "primary_course": "BBMB 4040",
+    "courses_covered": [
+      "BBMB 4040"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section Title": "Biochemistry I",
+      "Instructor": "Alan Myers",
+      "Section": "01",
+      "Meeting Pattern": "MWF | 11:00 AM - 11:50 AM"
+    }
+  },
+  "a822eb07afb0707f2e3507fb00cd2fbb8de0c26a6e15905623c29565a44d2f61": {
+    "primary_course": "BBMB 4050",
+    "courses_covered": [
+      "BBMB 4050"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage. Filename BBMB 4050, syllabus designation BBMB 405DL.",
+    "outside_las_details": {
+      "Section Title": "Biochemistry II",
+      "Instructor": "Walter Moss",
+      "Section": "01",
+      "Meeting Pattern": "Arranged Lecture (no set time)"
+    }
+  },
+  "d3636e46a0f911bc1c974ca032dd8c096fad1e5966d7dc5b03fade7e2e14228a": {
+    "primary_course": "BBMB 5040",
+    "courses_covered": [
+      "BBMB 5040"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section Title": "Amino Acids and Proteins",
+      "Instructor": "Yang Yang",
+      "Meeting Pattern": "MW | 12:05 PM - 1:55 PM"
+    }
+  },
+  "48467fc9b20c91cc23d036364c29afd4a3e97fd9b74823da1e47033caf99a6df": {
+    "primary_course": "BBMB 5050",
+    "courses_covered": [
+      "BBMB 5050"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section Title": "Bioenergetics and Metabolism",
+      "Instructor": "Alan Myers",
+      "Section": "01",
+      "Meeting Pattern": "MW | 12:05 PM - 1:55 PM"
+    }
+  },
+  "20d6e337045c3fbb9a4e1ee38175b98b1e3cc02e70d156c0b51638547eac0a24": {
+    "primary_course": "BBMB 5070",
+    "courses_covered": [
+      "BBMB 5070"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage.",
+    "outside_las_details": {
+      "Section Title": "Biochemistry of Nucleic Acids",
+      "Instructor": "Scott Nelson"
+    }
+  },
+  "6a0ee5f0ea1ca3d63e8b1b4603dba23f6254f894d97e941d3bd3889478ccea66": {
+    "primary_course": "BBMB 5920",
+    "courses_covered": [
+      "BCB 5920",
+      "BBMB 5920"
+    ],
+    "reason": "User approved OutsideLAS after review of course numbers, titles and instructors in the Fall 2026 LAS roster.",
+    "off_roster_status": "OutsideLAS",
+    "off_roster_review_note": "OutsideLAS. Administrative ownership unconfirmed. Excluded from Workday coverage. One syllabus explicitly designates BCB/BBMB 5920.",
+    "outside_las_details": {
+      "Section Title": "Workshop in Bioinformatics and Computational Biology (A Career Workshop)",
+      "Instructor": "Robert Jernigan",
+      "Meeting Pattern": "M | 4:25-5:15"
+    }
+  },
+  "57476c1b9a03c4de988b4a7fe3f71acbe05e651445873cf9f02564dd09721526": {
+    "primary_course": "GEN 6990",
+    "courses_covered": [
+      "GEN 6990"
+    ],
+    "coverage_sections": {
+      "BBMB 6990": [
+        "06"
+      ]
+    },
+    "reason": "User confirmed graduate course GEN 6990 is equivalent to Workday BBMB 6990-06. Preserve the original designation."
+  },
+  "ac0cd738397b2fe6fa7e023ae8c96e978aeb2c925c05783c201e8d580c5999fc": {
+    "primary_course": "GDCB 6900",
+    "courses_covered": [
+      "GDCB 6900"
+    ],
+    "coverage_sections": {
+      "GDCB 6960": [
+        "01"
+      ]
+    },
+    "reason": "User confirmed graduate course GDCB 6900 is equivalent to Workday GDCB 6960-01. Preserve the original designation."
+  },
+  "29e516cc34b67e435d45a931cfbaedfd2af2a49bb7e256e440e2be923fcafb1e": {
+    "supplement_to": "2a759375f53fa2bea85e52e47555177e9ca0d551bfbf3e7857437dfaa2d0e485",
+    "reason": "User excluded the BCBIO 4900 sample agreement from syllabus review and counts. Retain its source text with the parent course reference."
   }
 }

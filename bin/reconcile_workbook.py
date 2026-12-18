@@ -20,6 +20,8 @@ DATA_COLUMNS = "BCDEFGHIJKL"
 COURSES_TAB = "Courses"
 COVERAGE_TABS = (COURSES_TAB, *INTAKE_TABS[1:])
 CANCELLED_TAB = "Cancelled"
+OUTSIDE_TAB = "OutsideLAS"
+OFF_ROSTER_TABS = (CANCELLED_TAB, OUTSIDE_TAB)
 
 
 def tag(name):
@@ -59,7 +61,7 @@ def coverage_status(content):
         book = ET.fromstring(workbook.read("xl/workbook.xml"))
     status = {}
     names = tuple(info.get("name") for info in book.find(tag("sheets")))
-    if names not in (COVERAGE_TABS, (*COVERAGE_TABS, CANCELLED_TAB)):
+    if names != COVERAGE_TABS + tuple(name for name in OFF_ROSTER_TABS if name in names):
         raise ValueError("Unexpected workbook tabs or tab order.")
     tabs = list(workbook_rows(content))[:len(COVERAGE_TABS)]
     lecture_courses = lecture_course_codes(tabs)
@@ -77,24 +79,22 @@ def coverage_status(content):
     return status
 
 
-def cancelled_status(content):
+def verify_off_roster(content, cancelled, outside_las):
     with ZipFile(BytesIO(content)) as workbook:
         book = ET.fromstring(workbook.read("xl/workbook.xml"))
-    for info, rows in zip(book.find(tag("sheets")), workbook_rows(content, collapse_whitespace=False), strict=True):
-        if info.get("name") != CANCELLED_TAB:
+    names = tuple(info.get("name") for info in book.find(tag("sheets")))
+    tabs = dict(zip(names, workbook_rows(content, collapse_whitespace=False), strict=True))
+    for name, records in zip(OFF_ROSTER_TABS, (cancelled, outside_las), strict=True):
+        if not records and name not in tabs:
             continue
+        rows = tabs.get(name)
         if not rows or rows[0].get("M") != "Copied?":
-            raise ValueError("Missing coverage heading on Cancelled.")
-        keys = set()
-        for row in rows[1:]:
-            if not row.get("C"):
-                continue
-            key = row["C"], normalize_section(row["D"])
-            if key in keys or (row.get("L"), row.get("M")) != ("0", "Yes"):
-                raise ValueError(f"Invalid cancelled row: {key}")
-            keys.add(key)
-        return keys
-    return set()
+            raise ValueError(f"Missing worksheet or coverage heading on {name}.")
+        expected = sorted(tuple(str(row[field]) for field in HEADERS) + ("Yes",) for row in records)
+        actual = sorted(tuple(row.get(column, "") for column in DATA_COLUMNS + "M")
+                        for row in rows[1:] if row.get("C"))
+        if actual != expected:
+            raise ValueError(f"{name} section details failed read-back verification.")
 
 
 def sheet_part(info, relationships):
@@ -250,7 +250,7 @@ def reconcile_sheet(styles_data, records, header, col_specs, confirmed, *, activ
     return set_unit_column_width(content), styles_data, last_row
 
 
-def cancelled_records(rows, template):
+def off_roster_records(rows, template):
     styles = {re.match(r"[A-Z]+", cell.get("r"))[0]: cell.get("s", "0") for cell in template}
     records = {}
     for row in rows:
@@ -258,14 +258,15 @@ def cancelled_records(rows, template):
         for column, field in zip(DATA_COLUMNS, HEADERS, strict=True):
             if field == "Enrolled":
                 cell = add(cells, "c", r=f"{column}2", s=styles.get(column, "0"))
-                add(cell, "v").text = "0"
+                if row[field] != "":
+                    add(cell, "v").text = str(row[field])
             else:
                 inline(cells, f"{column}2", str(row[field]), styles.get(column, "0"))
         records[(row["Course"], normalize_section(row["Section"]))] = row["Owning Unit"], cells
     return records, int(styles["C"])
 
 
-def build_workbook(processed, confirmed, cancelled=()):
+def build_workbook(processed, confirmed, cancelled=(), outside_las=()):
     confirmed = set(confirmed)
     raw = processed.read_bytes()
     result = BytesIO()
@@ -305,41 +306,45 @@ def build_workbook(processed, confirmed, cancelled=()):
         book_xml = filter_name.sub(update_filter, book_xml)
         app = source.read("docProps/app.xml").replace(
             b"<vt:lpstr>Undergraduate</vt:lpstr>", f"<vt:lpstr>{COURSES_TAB}</vt:lpstr>".encode(), 1)
-        added_sheet = None
-        expected_cancelled = set()
-        if cancelled:
+        added_sheets = []
+        used_keys = set(roster)
+        for name, entries in zip(OFF_ROSTER_TABS, (cancelled, outside_las), strict=True):
+            if not entries:
+                continue
             template = next(cells for tab_rows, _, _ in records.values() for _, cells in tab_rows.values())
-            rows, style = cancelled_records(cancelled, template)
-            expected_cancelled = set(rows)
-            if len(rows) != len(cancelled) or expected_cancelled & roster:
-                raise ValueError("Cancelled sections must be unique and outside the Workday roster.")
+            rows, style = off_roster_records(entries, template)
+            if len(rows) != len(entries) or used_keys.intersection(rows):
+                raise ValueError(f"{name} sections must be unique and outside the Workday roster.")
+            used_keys.update(rows)
             _, header, columns = records[INTAKE_TABS[0]]
-            data, styles, last_row = reconcile_sheet(styles, rows, header, columns, expected_cancelled,
-                                                     enrollment_style=style)
-            sheet_id = max(int(info.get("sheetId")) for info in sheets) + 1
+            data, styles, last_row = reconcile_sheet(styles, rows, header, columns, set(rows),
+                                                     enrollment_style=style if name == CANCELLED_TAB else None)
+            index = len(sheets) + len(added_sheets)
+            sheet_id = max(int(info.get("sheetId")) for info in sheets) + len(added_sheets) + 1
             relation = f"rId{max(int(key[3:]) for key in rels if re.fullmatch(r'rId[0-9]+', key)) + 1}"
             part = f"worksheets/sheet{sheet_id}.xml"
-            added_sheet = ("xl/" + part, data)
+            rels[relation] = part
+            added_sheets.append(("xl/" + part, data))
             book_xml = book_xml.replace(b"</sheets>",
-                f'<sheet name="{CANCELLED_TAB}" sheetId="{sheet_id}" r:id="{relation}"/></sheets>'.encode(), 1)
+                f'<sheet name="{name}" sheetId="{sheet_id}" r:id="{relation}"/></sheets>'.encode(), 1)
             book_xml = book_xml.replace(b"</definedNames>", (
-                f'<definedName name="_xlnm._FilterDatabase" localSheetId="{len(sheets)}" hidden="1">'
-                f'{CANCELLED_TAB}!$B$1:$M${last_row}</definedName></definedNames>').encode(), 1)
+                f'<definedName name="_xlnm._FilterDatabase" localSheetId="{index}" hidden="1">'
+                f'{name}!$B$1:$M${last_row}</definedName></definedNames>').encode(), 1)
             rels_name = "xl/_rels/workbook.xml.rels"
-            replacements[rels_name] = source.read(rels_name).replace(b"</Relationships>", (
+            replacements[rels_name] = replacements.get(rels_name, source.read(rels_name)).replace(b"</Relationships>", (
                 f'<Relationship Id="{relation}" '
                 f'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
                 f'Target="{part}"/></Relationships>').encode(), 1)
             ct = "[Content_Types].xml"
-            replacements[ct] = source.read(ct).replace(b"</Types>", (
+            replacements[ct] = replacements.get(ct, source.read(ct)).replace(b"</Types>", (
                 f'<Override PartName="/xl/{part}" '
                 'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
             ).encode(), 1)
             app = re.sub(rb'(<vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>)\d+(</vt:i4>)',
-                         lambda m: m[1] + str(len(sheets) + 1).encode() + m[2], app)
+                         lambda m: m[1] + str(index + 1).encode() + m[2], app)
             app = re.sub(rb'(<TitlesOfParts><vt:vector size=")(\d+)(" baseType="lpstr">)(.*?)(</vt:vector>)',
                          lambda m: m[1] + str(int(m[2]) + 1).encode() + m[3] + m[4]
-                         + f'<vt:lpstr>{CANCELLED_TAB}</vt:lpstr>'.encode() + m[5], app)
+                         + f'<vt:lpstr>{name}</vt:lpstr>'.encode() + m[5], app)
             string_delta += sum(cell.get("t") == "s" for cell in ET.fromstring(data).iter(tag("c")))
         strings = source.read("xl/sharedStrings.xml")
         strings = re.sub(rb'\bcount="(\d+)"', lambda m: f'count="{int(m[1]) + string_delta}"'.encode(), strings, count=1)
@@ -347,7 +352,7 @@ def build_workbook(processed, confirmed, cancelled=()):
                              "docProps/app.xml": app, "xl/sharedStrings.xml": strings})
         for member in source.infolist():
             target.writestr(member, replacements[member.filename] if member.filename in replacements else source.read(member))
-        if added_sheet:
+        for added_sheet in added_sheets:
             target.writestr(*added_sheet)
 
     output = result.getvalue()
@@ -361,12 +366,5 @@ def build_workbook(processed, confirmed, cancelled=()):
     used = coverage_status(output)
     if used.keys() != roster or {key for key, value in used.items() if value == "Yes"} != confirmed:
         raise ValueError("Workbook coverage status failed read-back verification.")
-    if cancelled_status(output) != expected_cancelled:
-        raise ValueError("Cancelled sections failed read-back verification.")
-    if cancelled:
-        expected = {(row["Course"], row["Section"]): tuple(str(row[field]) for field in HEADERS) for row in cancelled}
-        actual = {(row["C"], row["D"]): tuple(row.get(column, "") for column in DATA_COLUMNS)
-                  for row in output_tabs[-1][1:] if row.get("C")}
-        if actual != expected:
-            raise ValueError("Cancelled section details failed read-back verification.")
+    verify_off_roster(output, cancelled, outside_las)
     return output, len(used)
