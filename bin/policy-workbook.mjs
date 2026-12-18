@@ -1,10 +1,14 @@
+import {execFileSync} from 'node:child_process';
 import {FileBlob,SpreadsheetFile,Workbook} from '@oai/artifact-tool';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {categories,loadEvidence} from './ai-categories.mjs';
 import {join} from 'node:path';
 
-const [input,folder]=process.argv.slice(2);
+const [input,customFolder]=process.argv.slice(2);
+const archive='outputs/archive/F26';
+if(!customFolder)await fs.mkdir(archive,{recursive:true});
+const folder=customFolder??await fs.mkdtemp(join(archive,'review-'+new Date().toISOString().slice(0,10)+'-'));
 const {results,version,run}=loadEvidence(input,true);
 const book=Workbook.create({defaultFont:'Helvetica Neue'});
 const sheets=[], all=results.flatMap(d=>d.passages.map(p=>({d,p})));
@@ -99,4 +103,5 @@ for(const [i,{name,data}] of sheets.entries()){
   await fs.writeFile('work/policy-build/view'+i+'.png',new Uint8Array(await image.arrayBuffer()));
 }
 console.log((await saved.inspect({kind:'table',range:'Pilot!A1:D3',tableMaxRows:3,tableMaxCols:4,maxChars:480})).ndjson);
+if(!customFolder)execFileSync('.venv/bin/python',['-B','bin/organize_outputs.py','F26','--pilot',path]);
 console.log(path);

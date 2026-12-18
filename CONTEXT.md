@@ -1,5 +1,13 @@
 # Project context
 
+## Current restart point
+
+December 18. Output organization and the merged coverage report are complete. Resume unseen validation next. Use [outputs/F26](outputs/F26/) for the current products. Verified builds update stable shortcuts. Keep policy run files and validation records grouped by semester and rotate superseded manifests while retaining baselines and referenced inputs. See [output organization](docs/workflow.md#output-organization).
+
+The 50-source Fall 2026 development review is complete. The development review commit `c31d26e` was pushed and verified on `origin/refactor/incremental-pipeline`. Begin with unseen sample selection as described in [HANDOFF.md](HANDOFF.md). Independent annotation and measurement must precede further tuning. The private recovery snapshot remains local. The current report uses a 10% minimum for displaying the nearest template number.
+
+Publish a single timestamped Markdown coverage report with the reconciliation Snapshot after the folder exceptions and before the footer. After Programs — Not reporting, list reviewed submissions with no usable unit syllabi separately. Fall 2026 includes EEB, ECON and GDCB while each has zero covered courses. See [the report workflow](docs/workflow.md#course-coverage-in-markdown). The dated report in [outputs/F26](outputs/F26/) covers all 42 Workday units.
+
 ## Decision to rebuild
 
 On December 13, 2026, the user started `v10` as an experimental rewrite of the AI syllabus policy agent. The user will specify the order of operations. Each operation should document its inputs, outputs, and completion criteria alongside the code that implements it. Keep the file tree small and make it possible to resume design and implementation from saved context.
@@ -108,11 +116,11 @@ PSYCH 5600 establishes Unresolved template language and Potentially conflicting 
 
 The Task 4 development queue is complete. STAT 5101 established Independent mastery, AI verification and AI use assessed. Keep rubric criteria distinct from disclosure instructions. Its page 12 policy is one section with four ordered evidence records. Full-document and unseen-source validation remain open.
 
-The five-case development check found all 12 reference policy bodies in the reviewed pilot. A fresh v14 pass with routing v5 retained the bodies but lost some Tags and an assignment role. Check pronoun-dependent objectives, OCR substitutions, lists, and alternatives in disclosure fields during further validation. See reports/F26-validation-five.md for the pending proposals. Keep the reviewed run frozen.
+The five-case development check found all 12 reference policy bodies in the reviewed pilot. A fresh v14 pass with routing v5 retained the bodies but lost some Tags and an assignment role. Check pronoun-dependent objectives, OCR substitutions, lists, and alternatives in disclosure fields during further validation. See reports/validation/F26/F26-validation-five.md for the pending proposals. Keep the reviewed run frozen.
 
-Rule v15 and routing v6 address the five-case findings in a separate pilot output. Disclosure alternatives have their own search field. Promised assignment instructions without a separate resource have a guidance status. The recheck preserved all 12 policy bodies and recovered the reading, outcomes and dual role. PSYCH 6210 was saved with both new Tags. STAT 5101 p5, para8 was saved with Policy rationale and AI verification. The v15 review queue is empty. See reports/F26-validation-five-followup.md.
+Rule v15 and routing v6 address the five-case findings in a separate pilot output. Disclosure alternatives have their own search field. Promised assignment instructions without a separate resource have a guidance status. The recheck preserved all 12 policy bodies and recovered the reading, outcomes and dual role. PSYCH 6210 was saved with both new Tags. STAT 5101 p5, para8 was saved with Policy rationale and AI verification. The v15 review queue is empty. See reports/validation/F26/F26-validation-five-followup.md.
 
-The first additional 15-source development check covered 95 pages. All 25 reviewed policy passages matched their source pages. MUSIC 3020 repeats an annotated ChatGPT reference image on pp8 and 18 that is missing from extracted text. Figure handling and proposed Tag changes remain pending. See reports/F26-validation-batch1.md. Thirty development sources remain.
+The first additional 15-source development check covered 95 pages. All 25 reviewed policy passages matched their source pages. MUSIC 3020 repeats an annotated ChatGPT reference image on pp8 and 18 that is missing from extracted text. Figure handling and proposed Tag changes remain pending. See reports/validation/F26/F26-validation-batch1.md. Thirty development sources remain.
 
 MUSIC 3020 Figure 1 was approved as supporting policy evidence with AI citation requirements, AI disclosure and Disclosure example. Preserve one record for both appearances. An example alone does not establish a disclosure requirement.
 
@@ -130,7 +138,7 @@ BIOL 3150 p11, para1 uses Assignment instructions referenced without URL. The un
 
 MATH/STAT 5540 p1, para13 – p2, para2 is one General integrity passage, excluded from AI Policies. The raw PDF text remains intact. Both source IDs and approved PDF line ranges are preserved.
 
-Batch 2 checked 15 distinct development sources across 162 pages, including a seven-page scan. All 18 reviewed policy passages matched. Seven courses have pending questions, starting with the indirect ADVRT 4340 consequence warning. See reports/F26-validation-batch2.md. There are 15 development sources left before unseen validation.
+Batch 2 checked 15 distinct development sources across 162 pages, including a seven-page scan. All 18 reviewed policy passages matched. Seven courses have pending questions, starting with the indirect ADVRT 4340 consequence warning. See reports/validation/F26/F26-validation-batch2.md. There are 15 development sources left before unseen validation.
 
 ADVRT 4340 p4, para10 refers back to the AI prohibition in para9. Save the warning as a linked AI-related misconduct reference with AI-related consequences, preserving the uncertainty about penalties. The pp7–8 statement stays general. Page 9, para2 carries Examples of prohibited use.
 

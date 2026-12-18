@@ -17,6 +17,7 @@ from course_offerings import (
     INTAKE_TABS, course_directory_path, display_section, find_offerings, lecture_format, offerings_snapshot,
     owning_unit_codes, section_tab,
 )
+from organize_outputs import publish
 from output_archive import archive_workbooks, publication_version
 from syllabus_metadata import normalize_section
 from xlsx_layout import apply_unit_width
@@ -177,6 +178,7 @@ def main():
         save_directory(output, sheets)
         if output.resolve().parent == default_output.parent and not args.defer_archive:
             archive_workbooks(output.resolve(), default_output.stem)
+            publish(default_output.parent.name.removeprefix("cannonical"), "Course directory.xlsx", output)
     except (OSError, ValueError, IndexError, KeyError, ParseError, BadZipFile, XlsxWriterException) as error:
         parser.exit(1, f"Task 1: {error}\n")
 

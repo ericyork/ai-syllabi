@@ -64,7 +64,9 @@ try{
   db.exec('COMMIT');
 }catch(e){db.exec('ROLLBACK');throw e;}finally{db.close();}
 const output={run,version,rules,manifest,reference,results};
-const path='reports/policy-pilot-'+m.semester+'-'+run.slice(0,12)+'.json';
+const folder=join('reports','policy',m.semester,run.slice(0,12));
+mkdirSync(folder,{recursive:true});
+const path=join(folder,'policy-pilot-'+m.semester+'-'+run.slice(0,12)+'.json');
 writeFileSync(path+'.tmp',JSON.stringify(output,null,2)+'\n');
 assert.deepEqual(read(path+'.tmp'),JSON.parse(JSON.stringify(output)));
 renameSync(path+'.tmp',path);

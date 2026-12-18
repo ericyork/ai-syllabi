@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -62,7 +62,7 @@ function update() {
   const sameRoster = runs.find(candidate => candidate.manifest.course_offerings_sha256 === roster.sha256 &&
     existsSync(candidate.manifest.course_directory));
   const manifest = join(reports, 'syllabus-extraction-' + roster.term + '_' + version + '.json');
-  if (existsSync(manifest)) throw new Error('Version already exists: ' + manifest);
+  if (existsSync(manifest) || existsSync(join(reports, 'archive', roster.term, 'runs', basename(manifest)))) throw new Error('Version already exists: ' + manifest);
   let directory = sameRoster?.manifest.course_directory;
   if (!directory || values['refresh-directory']) {
     const previousDirectory = directory;

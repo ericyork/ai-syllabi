@@ -4,6 +4,7 @@ from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
+from os.path import relpath
 import re
 import sqlite3
 import subprocess
@@ -205,7 +206,7 @@ def build(report, reviews):
         j=json.loads((root/d['canonical']).read_bytes())
         pdf=source if d['format']=='.pdf' else PAGES/(d['id']+'.pdf')
         word=word_map(j,pdf,source) if pdf!=source else {}
-        index.extend(['## '+d['course'],'',f'[{source.name}](../{quote(str(pdf.relative_to(ROOT)))})',''])
+        index.extend(['## '+d['course'],'',f'[{source.name}]({quote(relpath(pdf,report.parent))})',''])
         for p in d['passages']:
             si,bi=p['si'],p['bi']
             b=j['sections'][si]['blocks'][bi]
@@ -247,10 +248,10 @@ def build(report, reviews):
                 records[p['id']].setdefault('context',[]).append(display(positions))
             if not points:
                 print('Check',d['course'],p['loc'],p['text'][:60])
-            link=quote(str(pdf.relative_to(ROOT)))
+            link=quote(relpath(pdf,report.parent))
             fragment=f'#page={points[0][0]}' if points else ''
             preview=edit.get('text',p.get('scheduleRow',{}).get('text',p.get('normalizedText',p['text'])))
-            index.append(f'- [**{loc}**](../{link}{fragment})  '+ ' '.join(preview.split())[:90])
+            index.append(f'- [**{loc}**]({link}{fragment})  '+ ' '.join(preview.split())[:90])
         index.append('')
     return data,records,index
 

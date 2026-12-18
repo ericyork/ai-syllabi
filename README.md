@@ -2,6 +2,22 @@
 
 `v10` is the experimental rewrite of the local syllabus policy agent. The rebuild starts with the ordered operations and their input and output contracts in [docs/workflow.md](docs/workflow.md). See [CONTEXT.md](CONTEXT.md) for decisions and [HANDOFF.md](HANDOFF.md) for the restart point.
 
+## Find current reports
+
+Open [outputs/F26](outputs/F26/) for Fall 2026. **Policy sample** is the formatted sample report. **Policy review** is the evidence workbook. The same folder links to **Course directory**, **Reconciled courses**, **Coverage** and **Validation**. Each shortcut opens the underlying file or folder. Edits affect the original.
+
+New verified exports update these shortcuts. Find earlier policy workbooks under `outputs/archive/F26/` and older semester exports under `cannonicalF26/archived-workbooks/` and `cannonicalF26/archived-reports/`. See [output organization](docs/workflow.md#output-organization) for maintenance and recovery.
+
+## Working group coverage report
+
+The dated Markdown file in `outputs/F26/` combines reporting status, counts of distinct courses and the reconciliation Snapshot. Reconciliation publishes it automatically. To refresh it separately, run the following command.
+
+```sh
+.venv/bin/python -B bin/coverage_report.py F26
+```
+
+See [course coverage in Markdown](docs/workflow.md#course-coverage-in-markdown) for data sources and archiving.
+
 ## Local environment
 
 | Path | Purpose |
@@ -11,7 +27,8 @@
 | `intake-26Fall/` | Current semester drop folder, also accessible through the Desktop alias |
 | `data/` | Local SQLite roster snapshots and extracted evidence |
 | `cannonical<term>/` | Formatted course directory and the Markdown and JSON syllabus trees |
-| `reports/` | Run manifests and reports |
+| `outputs/<term>/` | Current report shortcuts |
+| `reports/` | Run manifests, policy evidence, validation and archived run records |
 | `work/` | Local staging and checkpoints |
 
 Task 1 uses XlsxWriter from the existing Python environment. The established document utilities for future extraction work are Poppler's `pdftotext` and `pdfinfo` and LibreOffice's `soffice`.

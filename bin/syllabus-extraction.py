@@ -632,7 +632,7 @@ def run(args):
                       + Path(__file__).with_name("table_headings.py").read_bytes())
     extraction_recipe = sha256(reader + section_schema + (ROOT / "requirements.txt").read_bytes()).hexdigest()
     with run_lock(work):
-        if args.version and report.exists():
+        if args.version and (report.exists() or (report.parent / "archive" / code / "runs" / report.name).exists()):
             raise FileExistsError(f"Versioned manifest already exists: {report}")
         previous = json.loads(previous_report.read_bytes()) if previous_report.is_file() else {}
         if args.previous_manifest and (previous.get("semester") != code or previous.get("intake") != str(intake)
