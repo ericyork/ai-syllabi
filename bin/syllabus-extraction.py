@@ -17,11 +17,11 @@ import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import perf_counter
 import unicodedata
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from corpus_store import read_snapshot, save_snapshot
 from course_offerings import OFFERINGS_NAME, TERM_PREFIXES, UNIT_KEY, find_offerings, latest_course_directory, offerings_snapshot
-from syllabus_formats import MAX_MEMBER_BYTES, extract, legacy_visible_text_coverage
+from syllabus_formats import MAX_MEMBER_BYTES, extract, legacy_visible_text_coverage, word_blocks
 from syllabus_metadata import CourseDirectory, opening_lines
 from table_headings import pdf_headings, word_heading
 
@@ -360,7 +360,16 @@ def apply_document_policy(doc, source, blocks, original, decision=None):
         doc["supplement_to"] = parent
     else:
         doc.pop("supplement_to", None)
-    doc["include_in_statistics"] = not (bor or parent)
+    withdrawn = (decision or {}).get("exclude_from_semester") == doc["metadata"]["Semester"]
+    if withdrawn:
+        doc["syllabus_type"] = "withdrawn"
+        doc["exclusion_reason"] = decision["reason"]
+    else:
+        doc.pop("exclusion_reason", None)
+    doc["include_in_statistics"] = not (bor or parent or withdrawn)
+    if doc["include_in_statistics"] and (decision or {}).get("coverage_only_semester") == doc["metadata"]["Semester"]:
+        doc["syllabus_type"] = "coverage_only"
+        doc["include_in_statistics"] = bool(doc["metadata_evidence"]["directory_matches"])
     extraction_flags = doc.get("extraction_flags", doc["review_flags"])
     doc["extraction_flags"] = extraction_flags
     accepted = ACCEPTED_EXTRACTION_FLAGS.copy()
@@ -412,7 +421,7 @@ def extract_file(path, source, directory, identity, decision, extraction_key, le
         raw = read_snapshot("evidence", legacy_key)
     action = "evidence_cache" if raw is not None else "extracted"
     if raw is None:
-        blocks, flags, headings = extract(path)
+        blocks, flags, headings = word_blocks(path) if not path.suffix and identity["format"] == ".docx" else extract(path)
         if digest(path) != identity["sha256"]:
             raise OSError("Source changed during extraction.")
         if not any(body_text(block).strip() for block in blocks):
@@ -560,7 +569,7 @@ def choose_sources(candidates, intake, prior, directory, verified_members):
                                   for subject in subjects)
             regents = old.get("syllabus_type") == "board_of_regents" or bool(REGENTS_LABEL.search(source.as_posix()))
             return (not regents, not (len(known) == 1 and path in known), not matching_folder,
-                    FORMATS[path.suffix.lower()], spelling(source), source.as_posix())
+                    FORMATS[source_format(path)], spelling(source), source.as_posix())
 
         selected.add(min(copies, key=preference))
     return [path for path in candidates if path in selected], identities, reused
@@ -586,6 +595,18 @@ def retire_duplicate_pair(output, item, keeper):
         path.unlink()
 
 
+def source_format(path):
+    if path.suffix:
+        return path.suffix.lower()
+    try:
+        with ZipFile(path) as package:
+            if {"[Content_Types].xml", "word/document.xml"} <= set(package.namelist()):
+                return ".docx"
+    except BadZipFile:
+        pass
+    return ""
+
+
 def inventory(paths, intake, archive_results):
     zip_paths = {entry["path"] for entry in archive_results}
     for path in paths:
@@ -597,7 +618,7 @@ def inventory(paths, intake, archive_results):
             status = "archive"
         elif path.name.startswith((".", "~$")) or "__MACOSX" in path.parts:
             status = "system"
-        elif suffix in FORMATS:
+        elif (suffix := source_format(path)) in FORMATS:
             status = "syllabus"
         elif len(Path(rel).parts) == 1 and OFFERINGS_NAME.search(path.name):
             status = "course_offerings"
@@ -650,7 +671,7 @@ def run(args):
         entries = list(inventory(paths, intake, archives))
         prior = {item["source"]["path"]: item for item in previous.get("documents", [])}
         source_files = sorted((intake / item["path"] for item in entries if item["status"] == "syllabus"),
-                              key=lambda candidate: (FORMATS[candidate.suffix.lower()], spelling(candidate)))
+                              key=lambda candidate: (FORMATS[source_format(candidate)], spelling(candidate)))
         if not source_files:
             raise ValueError("No supported syllabi found in the semester intake.")
         candidates, identities, reused_hashes = choose_sources(source_files, intake, prior, course_directory,
@@ -661,9 +682,9 @@ def run(args):
         documents = []
         assigned = set()
         actions = Counter()
-        for kind in sorted({path.suffix.lower() for path in candidates}, key=FORMATS.get):
+        for kind in sorted({source_format(path) for path in candidates}, key=FORMATS.get):
             started = perf_counter()
-            batch = [path for path in candidates if path.suffix.lower() == kind]
+            batch = [path for path in candidates if source_format(path) == kind]
             print(f"{kind}: {len(batch)} files", flush=True)
             def process(path):
                 source = path.relative_to(intake)
@@ -683,6 +704,8 @@ def run(args):
                     if origin.get("archive_member_sha256") == fingerprint:
                         identity.update(origin)
                     decision = decisions.get(fingerprint)
+                    if decision and decision.get("coverage_only_semester", semester) != semester:
+                        decision = None
                     match_key = sha256(json_bytes([matching_recipe, identity, decision])).hexdigest()
                     extract_key = sha256(json_bytes([extraction_recipe, kind, fingerprint])).hexdigest()
                     legacy_key = sha256(json_bytes([LEGACY_TEXT_RECIPE, LEGACY_PDF_RECIPE if kind == ".pdf" else None,
@@ -692,7 +715,8 @@ def run(args):
                     if args.metadata_only and not verified:
                         raise ValueError("Metadata-only pass requires an unchanged source and verified Markdown–JSON pair.")
                     extraction_current = old.get("extract_key", extract_key) in {extract_key, legacy_key}
-                    if verified and not args.refresh and (extraction_current or args.metadata_only):
+                    retry_conversion = "word_conversion_failed" in old.get("review_flags", []) and not args.metadata_only
+                    if verified and not args.refresh and not retry_conversion and (extraction_current or args.metadata_only):
                         if not extraction_current:
                             keys["extract_key"] = old["extract_key"]
                         if old.get("match_key") == match_key:
@@ -744,10 +768,16 @@ def run(args):
         discovered = {doc["source"]["path"] for doc in documents}
         keepers = {doc["source"]["sha256"]: doc for doc in documents if doc["status"] != "unresolved"}
         pending = {item["source"]["path"]: item for item in previous.get("pending_duplicate_cleanup", [])}
+        withdrawn = []
         for rel, item in prior.items():
             if rel in duplicates or (rel not in discovered and item["source"].get("sha256") in keepers):
                 pending[rel] = item
             elif rel not in discovered:
+                decision = decisions.get(item["source"].get("sha256"), {})
+                if decision.get("exclude_from_semester") == semester:
+                    withdrawn.append({"source": item["source"], "reason": decision["reason"],
+                                      "outputs": item.get("outputs", {})})
+                    continue
                 documents.append(item | {"status": "unresolved", "reason": "Source is absent; prior outputs retained."})
         cleanup = []
         for item in pending.values():
@@ -783,7 +813,7 @@ def run(args):
                     "roster_concordance": course_directory.concordance,
                     "directories": directories, "inventory": list(archived_entries.values()),
                     "archives": list(all_archives.values()), "summary": summary, "documents": documents,
-                    "pending_duplicate_cleanup": cleanup}
+                    "pending_duplicate_cleanup": cleanup, "withdrawn_sources": withdrawn}
         if digest(offerings) != offerings_hash:
             raise OSError("Workday Course Offerings changed during extraction.")
         save(report, json_bytes(manifest), preserve=bool(args.version))

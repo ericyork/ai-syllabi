@@ -10,7 +10,7 @@ const baseline = read(join(archive,'reports/template-comparison-12-12-26-verifie
 const reference = baseline.templateSource;
 assert.equal(createHash('sha256').update(readFileSync(join(archive,reference.path))).digest('hex'),reference.sha256);
 const previous = new Map(baseline.results.map(r=>[r.sha256,r]));
-const pool = m.documents.filter(d=>d.include_in_statistics).map(d=>{
+const pool = m.documents.filter(d=>d.include_in_statistics && d.syllabus_type!=='coverage_only').map(d=>{
   const id = d.source.sha256;
   const text = read(join(m.output,d.outputs.json.path)).sections.map(s=>s.text).join('\n').replace(/\s+/g,' ');
   const ai = /\b(?:AI|genAI|artificial intelligence|chatgpt|LLMs?|copilot|gemini|claude|grammarly|generative tools)\b/i.test(text);

@@ -10,7 +10,7 @@ from xlsx_rows import workbook_rows
 HEADERS = ("Owning Unit", "Course", "Section", "Section Title", "Instructor", "Format",
            "Delivery", "Meeting Type", "Meeting Pattern", "Semester", "Enrolled")
 ALIASES = {"BIOLOGY": "BIOL", "MUS": "MUSIC", "PMAT": "MATH", "M": "MATH", "USLS": "US LS", "I E": "IE"}
-EXTRA_SUBJECTS = {"IE", "WFCE", "ENT", "BCB", "NREM", "PERF"}
+EXTRA_SUBJECTS = {"IE", "WFCE", "ENT", "BCB", "NREM", "PERF", "SUSAG"}
 COURSE_LABEL = re.compile(r"^course\s*(?:designat\w*|code|number|id|prefix and number)?\s*[:–—-]\s*", re.I)
 BODY_LABEL = re.compile(r"^(?:course description|learning (?:outcomes|objectives)|prerequisites)\b", re.I)
 SECTION_LABEL = re.compile(r"\bsec(?:tion)?s?\.?\s*[:#-]?\s+(\d{1,3}[A-Z]?|[A-Z]{1,3}\d{1,2})\b", re.I)
@@ -30,6 +30,12 @@ REFERENCE_CLAUSE = re.compile(r"\b(?:pre[- ]?requisites?|co[- ]?requisites?|prio
 
 def distinct(values):
     return list(dict.fromkeys(value for value in values if value not in (None, "")))
+
+
+def filename_sections_after_course(tail):
+    """Read compact section labels such as -Sec06&08 without treating Sec as a section prefix."""
+    match = re.match(r"[-_. ]+sec(?:tion)?s?[ ._-]*(\d{1,3}[A-Z]?(?:\s*&\s*\d{1,3}[A-Z]?)*)(?![A-Z0-9])", tail, re.I)
+    return re.split(r"\s*&\s*", match[1]) if match else []
 
 
 def normalize_section(value):
@@ -287,7 +293,7 @@ class CourseDirectory:
 
         if decision:
             courses = decision["courses_covered"]
-            resolution = "user_confirmed"
+            resolution = "source_review" if decision.get("source_review") else "user_confirmed"
             issues = [issue for issue in issues if issue != "course_clues_disagree"]
 
         all_sections = [{"method": "syllabus", "text": line, "location": locator}
@@ -317,6 +323,11 @@ class CourseDirectory:
                 for match in self.pattern.finditer(text):
                     if self.canonical(*match.groups()) not in (course, base):
                         continue
+                    if declared is filename_sections:
+                        compact = filename_sections_after_course(text[match.end():])
+                        if compact:
+                            declared.extend(compact)
+                            continue
                     suffix = re.match(r"[-_. ]+(\d{1,3}[A-Z]?|[A-Z]{1,3}\d{1,2})(?![A-Z0-9])",
                                       text[match.end():], re.I)
                     if suffix and not re.fullmatch(r"(?:F|FA|S|SP|SU|W|WI)\d{2}", suffix[1], re.I):
@@ -455,7 +466,8 @@ class CourseDirectory:
                           "semester_clues": term_clues, "semester_source": "intake",
                           "course_resolution": resolution, "all_sections_evidence": all_sections,
                           "directory_matches": coverage, "unmatched_courses": unmatched_courses if not decision else [],
-                          **({"user_decision": decision, "confirmed_outside_offerings": unmatched_courses} if decision else {}),
+                          **({("source_review" if decision.get("source_review") else "user_decision"): decision,
+                              "confirmed_outside_offerings": unmatched_courses} if decision else {}),
                           **({"workday_x_equivalents": x_equivalents,
                               "confirmed_outside_offerings": list(x_equivalents)} if x_equivalents else {}),
                           "unmatched_sections": unmatched_sections, "sections_unconfirmed_for": distinct(unconfirmed),

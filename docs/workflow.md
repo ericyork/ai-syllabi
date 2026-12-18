@@ -93,7 +93,15 @@ It also copies the processed offerings workbook to `cannonicalF26/dataF26reconci
 
 Full reconciliation, `--report-only` and the standalone coverage command use the [same merged Markdown report](#course-coverage-in-markdown). The roster table, off-roster evidence and issue details remain available in the reconciliation workbook and JSON as applicable. Section coverage counts each offered course and section combination once. Course coverage counts each course code with at least one covered section once. The snapshot lists **Departments not reporting** and **Programs not reporting** alphabetically by abbreviation. Separate entries with commas. Show each abbreviation in bold followed by the full name in parentheses, as in **ECON** (Economics). Omit repeated program codes and trailing Workday department labels. Workday owning unit names ending in ` Department` go on the department list and the remaining units go on the program list. Exclude reviewed folder exceptions from the nonreporting lists. Otherwise include a unit when fewer than 5% of its distinct Workday courses have a confirmed pair for at least one section, combining undergraduate and graduate courses. Show the covered count, total and percentage for listed units with partial coverage. Use `--report-only` to regenerate the Markdown from a reconcile workbook whose statuses still agree with the verified matches and Workday roster.
 
-### Review ruleset v7
+A normal incremental run retries prior Word conversion failures. The December 18 retry used the bundled LibreOffice executable on PATH. Distinguish hash-keyed source review records (`source_review`) from user-confirmed decisions. Match explicit course schedules against the roster and keep unsupported sections open.
+
+For an explicitly withdrawn submission, record `exclude_from_semester` (for example `Fall26`) and the reason by SHA-256 in `bin/syllabus-decisions.json`. If the source has been removed, record it in `withdrawn_sources` on the transition run and preserve earlier outputs. If the same bytes return during that term, retain extraction but omit them from counts. Different replacement files remain eligible. Keep all Workday denominators unchanged.
+
+### Review ruleset v8
+
+Accept extensionless Word documents when the package contains both the content types and Word document parts. Preserve the original filename and record the detected format. Read compact section labels such as `Sec06&08` as individual section numbers and verify each against Workday.
+
+For the returned Fall 2026 Military Science submission, use only the 16 verified file hashes and roster sections confirmed for reuse by the administrator. The user requested coverage only. Preserve source wording including Fall 2025, count verified matches for Fall 2026 coverage, and exclude `coverage_only` documents from policy sampling, validation and analysis. Skip any unmatched Military Science files without saving or logging them. All 16 submitted files matched. This decision supersedes the earlier withdrawal.
 
 | Rule | Evidence and outcome |
 | --- | --- |

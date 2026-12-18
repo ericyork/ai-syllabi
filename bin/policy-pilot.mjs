@@ -15,11 +15,11 @@ const rules=hash(readFileSync(new URL('./policy-evidence.mjs',import.meta.url)))
 const run=hash(JSON.stringify([rules,hash(readFileSync(manifest)),sample]));
 const results=sample.map(item=>{
   const d=docs.get(item.id);
-  assert(d?.include_in_statistics&&['saved','already_present'].includes(d.status));
+  assert(d?.include_in_statistics&&d.syllabus_type!=='coverage_only'&&['saved','already_present'].includes(d.status));
   const a=d.outputs.json, bytes=readFileSync(join(m.output,a.path));
   assert.equal(hash(bytes),a.sha256);
   const j=JSON.parse(bytes);
-  assert(j.include_in_statistics&&j.source.sha256===item.id);
+  assert(j.include_in_statistics&&j.syllabus_type!=='coverage_only'&&j.source.sha256===item.id);
   const passages=extract(j);
   for(const p of passages){
     const block=j.sections[p.si].blocks[p.bi];

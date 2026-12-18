@@ -2,11 +2,13 @@
 
 ## Current restart point
 
-December 18. Output organization and the merged coverage report are complete. Resume unseen validation next. Use [outputs/F26](outputs/F26/) for the current products. Verified builds update stable shortcuts. Keep policy run files and validation records grouped by semester and rotate superseded manifests while retaining baselines and referenced inputs. See [output organization](docs/workflow.md#output-organization).
+December 18. Output organization and the merged coverage report are complete. The user reinstated 16 Military Science files for Fall 2026 coverage only following administrator confirmation. Exclude them from policy analysis. The PHIL and RELIG intake added 40 documents. The ASTRO folder added four courses and seven sections. Coverage is 722/1,210 courses. Review the open metadata questions in HANDOFF.md before unseen validation. Economics now has 14/34 courses. The intake-semester totals are provisional. Use [outputs/F26](outputs/F26/) for the current products. Verified builds update stable shortcuts. Keep policy run files and validation records grouped by semester and rotate superseded manifests while retaining baselines and referenced inputs. See [output organization](docs/workflow.md#output-organization).
+
+At the December 18 save point, all 46 tests passed and the 2:12 p.m. roster reconciliation retained 12 open metadata records. Keep generated reports and the SQLite backup local.
 
 The 50-source Fall 2026 development review is complete. The development review commit `c31d26e` was pushed and verified on `origin/refactor/incremental-pipeline`. Begin with unseen sample selection as described in [HANDOFF.md](HANDOFF.md). Independent annotation and measurement must precede further tuning. The private recovery snapshot remains local. The current report uses a 10% minimum for displaying the nearest template number.
 
-Publish a single timestamped Markdown coverage report with the reconciliation Snapshot after the folder exceptions and before the footer. After Programs — Not reporting, list reviewed submissions with no usable unit syllabi separately. Fall 2026 includes EEB, ECON and GDCB while each has zero covered courses. See [the report workflow](docs/workflow.md#course-coverage-in-markdown). The dated report in [outputs/F26](outputs/F26/) covers all 42 Workday units.
+Publish a single timestamped Markdown coverage report with the reconciliation Snapshot after the folder exceptions and before the footer. After Programs — Not reporting, list reviewed submissions with no usable unit syllabi separately. Fall 2026 currently lists EEB and GDCB as folder exceptions. See [the report workflow](docs/workflow.md#course-coverage-in-markdown). The dated report in [outputs/F26](outputs/F26/) covers all 42 Workday units.
 
 ## Decision to rebuild
 

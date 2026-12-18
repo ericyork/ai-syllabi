@@ -1734,5 +1734,535 @@
   "29e516cc34b67e435d45a931cfbaedfd2af2a49bb7e256e440e2be923fcafb1e": {
     "supplement_to": "2a759375f53fa2bea85e52e47555177e9ca0d551bfbf3e7857437dfaa2d0e485",
     "reason": "User excluded the BCBIO 4900 sample agreement from syllabus review and counts. Retain its source text with the parent course reference."
+  },
+  "8d839c189122e8f6ef95a6ef4f42066d9c9441bc839fc90114f7927b6b7bd62f": {
+    "primary_course": "PHYS 1150",
+    "courses_covered": [
+      "PHYS 1150"
+    ],
+    "sections": {
+      "PHYS 1150": [
+        "01"
+      ]
+    },
+    "reason": "PHYS 115. Physics for the Life Sciences, TR 2:10–3:25, matches the only Workday lecture.",
+    "source_review": true
+  },
+  "7af23b3e227481edd571dc62ce6370e3561373e0366cf0515cdbe62b7cfa6c24": {
+    "primary_course": "PHYS 1150",
+    "courses_covered": [
+      "PHYS 1150"
+    ],
+    "sections": {
+      "PHYS 1150": [
+        "01"
+      ]
+    },
+    "reason": "PHYS 115. Physics for the Life Sciences, TR 2:10–3:25, matches the only Workday lecture.",
+    "source_review": true
+  },
+  "350bcde4ab3c0c79cafe2d14fd05f080b7b2a1af7af5e32a4633c08ac3c72e2a": {
+    "primary_course": "PHYS 2410",
+    "courses_covered": [
+      "PHYS 2410"
+    ],
+    "sections": {
+      "PHYS 2410": [
+        "01",
+        "A",
+        "LA"
+      ]
+    },
+    "reason": "The schedule matches the Workday lecture and explicitly lists recitation A and laboratory LA.",
+    "source_review": true
+  },
+  "d8a6919e4bdc1f9be1902e98f238eb4f8f8a324d6a0f5aa81fa00fa06ca516d5": {
+    "primary_course": "PHYS 2310",
+    "courses_covered": [
+      "PHYS 2310",
+      "PHYS 2310H"
+    ],
+    "sections": {
+      "PHYS 2310": [
+        "01",
+        "02",
+        "03"
+      ],
+      "PHYS 2310H": [
+        "11",
+        "12",
+        "13"
+      ]
+    },
+    "reason": "The lecturer table pairs sections 1–3 with honors sections 11–13 at the same meeting times.",
+    "source_review": true
+  },
+  "e95691d88229588789257f14c3ba8535ac3c6c300ac83242b4812c0776de2e57": {
+    "primary_course": "PHYS 1150L",
+    "courses_covered": [
+      "PHYS 1150L"
+    ],
+    "sections": {
+      "PHYS 1150L": [
+        "01",
+        "02",
+        "03",
+        "04"
+      ]
+    },
+    "reason": "Section identifiers in the weekly laboratory schedule matched to offered sections only.",
+    "source_review": true
+  },
+  "023e39ddbdb2acf6fdbc1b2871b1960aec3ad5d0b4603cc3a6718d0a11ebe181": {
+    "primary_course": "PHYS 1310L",
+    "courses_covered": [
+      "PHYS 1310L"
+    ],
+    "sections": {
+      "PHYS 1310L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12"
+      ]
+    },
+    "reason": "Section identifiers in the weekly laboratory schedule matched to offered sections only. Section 13 is absent from Workday.",
+    "source_review": true
+  },
+  "4b0bfa492fb59f9be4128ee0cdbe0e5f75146d620de50bc39513029a27e0dfc2": {
+    "primary_course": "PHYS 1320L",
+    "courses_covered": [
+      "PHYS 1320L"
+    ],
+    "sections": {
+      "PHYS 1320L": [
+        "01",
+        "02",
+        "03",
+        "04"
+      ]
+    },
+    "reason": "Section identifiers in the weekly laboratory schedule matched to offered sections only.",
+    "source_review": true
+  },
+  "424359fd3cffb3ee0eda2eefe5bc4198a345adebce1a624f9186fc8e8d563067": {
+    "primary_course": "PHYS 2320L",
+    "courses_covered": [
+      "PHYS 2320L"
+    ],
+    "sections": {
+      "PHYS 2320L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25"
+      ]
+    },
+    "reason": "Section identifiers in the weekly laboratory schedule matched to offered sections only.",
+    "source_review": true
+  },
+  "0b4a574a3f2ee349360826aa39ef2246357156bf927d99142312104c16075afd": {
+    "primary_course": "PHYS 2310L",
+    "courses_covered": [
+      "PHYS 2310L"
+    ],
+    "sections": {
+      "PHYS 2310L": [
+        "18"
+      ]
+    },
+    "reason": "The online schedule explicitly lists section 18 Wednesday 4:25–5:15.",
+    "source_review": true
+  },
+  "e3512d420fd086f03ae11a9c843cca72094465b0531b0d05b9bf4c24e11eba50": {
+    "primary_course": "PHYS 2310L",
+    "courses_covered": [
+      "PHYS 2310L"
+    ],
+    "sections": {
+      "PHYS 2310L": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "17",
+        "20",
+        "21"
+      ]
+    },
+    "reason": "Only explicit in-person section numbers present in Workday. The schedule repeats 15, omits 16 and 22, and lists 19 outside the roster.",
+    "source_review": true
+  },
+  "546253ece40617532508d745721e15d3c265ca44ba3d4eadbe4d93db2899a214": {
+    "primary_course": "PHYS 500",
+    "courses_covered": [
+      "PHYS 500"
+    ],
+    "sections": {
+      "PHYS 500": [
+        "01"
+      ]
+    },
+    "reason": "PHYS 500 corresponds to PHYS 0500 based on title, David Atwood and TR 2:10–3:25.",
+    "source_review": true,
+    "coverage_sections": {
+      "PHYS 0500": [
+        "01"
+      ]
+    }
+  },
+  "635eebd65e7d4e9a2526ed567edc4f40e83f562fec640746fe2442da36572c2c": {
+    "primary_course": "ECON 1020",
+    "courses_covered": [
+      "ECON 1020"
+    ],
+    "sections": {
+      "ECON 1020": [
+        "04"
+      ]
+    },
+    "reason": "The syllabus specifies Online and section 04 is the only online offering.",
+    "source_review": true
+  },
+  "11792d9e4a3c672088f5163d347e5da43937ef1ff9973276a38772b06af0332e": {
+    "primary_course": "COMS 6250",
+    "courses_covered": [
+      "COMS 6250"
+    ],
+    "sections": {
+      "COMS 6250": [
+        "02"
+      ]
+    },
+    "reason": "The filename says 01. The syllabus title, instructor Jannesari and TR 12:40–1:55 identify the only Workday section, 02.",
+    "source_review": true
+  },
+  "e1990abd05ac044703070d2bdaf1625c7ffdcd3235de87edea489e5634174b3c": {
+    "primary_course": "COMS 4580",
+    "courses_covered": [
+      "COMS 4580",
+      "COMS 5580"
+    ],
+    "sections": {
+      "COMS 4580": [
+        "01"
+      ],
+      "COMS 5580": [
+        "01"
+      ]
+    },
+    "reason": "The shared COM S 4580/5580 syllabus matches both X offerings by title, Sikder, MWF 1:10–2:00 and section 01.",
+    "source_review": true,
+    "coverage_sections": {
+      "COMS 4580X": [
+        "01"
+      ],
+      "COMS 5580X": [
+        "01"
+      ]
+    }
+  },
+  "3c34057934bbaacc6b5d80b446c7a96b9d54937d0964f5a9189192c9c144756e": {
+    "primary_course": "COMS 5020",
+    "courses_covered": [
+      "COMS 5020"
+    ],
+    "sections": {
+      "COMS 5020": [
+        "01"
+      ]
+    },
+    "reason": "Algorithmic Foundations I, Basu, MW 12:05–1:45 and section 01 match the Workday X offering.",
+    "source_review": true,
+    "coverage_sections": {
+      "COMS 5020X": [
+        "01"
+      ]
+    }
+  },
+  "a56268bab80a18eb2e42893a7c2a39a642e2024b03d883f5b21a9cf13ca35039": {
+    "extraction_review": {
+      "no_text_on_page_6": "Page 6 of the verified original was rendered and visually checked. It is blank."
+    }
+  },
+  "ba0806cff8a63d9fb6bd52b3aa01d949ceeb53bee56468a6892748b12ccb2c89": {
+    "primary_course": "MS 1500",
+    "courses_covered": [
+      "MS 1500"
+    ],
+    "sections": {
+      "MS 1500": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "c03aac88b6679341dda0a79f0ea5fed4d729dfd90c93dbc90ebca3374a263a15": {
+    "primary_course": "MS 2500",
+    "courses_covered": [
+      "MS 2500"
+    ],
+    "sections": {
+      "MS 2500": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "6fa3c6fa396cffc9d6b3025ccf0c998d7b02141dfcf3353120d5c6166eae1c20": {
+    "primary_course": "MS 1010",
+    "courses_covered": [
+      "MS 1010"
+    ],
+    "sections": {
+      "MS 1010": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "fd3e0725ecd0ece6197905e5db70ec99fcbd5ff2a238b8f32faf1cb9bf5a6b49": {
+    "primary_course": "MS 1010",
+    "courses_covered": [
+      "MS 1010"
+    ],
+    "sections": {
+      "MS 1010": [
+        "02"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "a4b874b96584de2a1aa8a1a8eb10de3161c93588c28b4e3b964a4eee318e074d": {
+    "primary_course": "MS 1010L",
+    "courses_covered": [
+      "MS 1010L"
+    ],
+    "sections": {
+      "MS 1010L": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "7459cd74d70e0045b56fec4ddc9469e227bd26ff6bb20ff6dc1befd3930a18e3": {
+    "primary_course": "MS 2010",
+    "courses_covered": [
+      "MS 2010"
+    ],
+    "sections": {
+      "MS 2010": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "428b5731af7fa0cbad8879fb004de75074dd93185c79e4168503a511150c0de5": {
+    "primary_course": "MS 2010",
+    "courses_covered": [
+      "MS 2010"
+    ],
+    "sections": {
+      "MS 2010": [
+        "02"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "b4452145b0264498ff088d93c9f80c306031e0d940508c353d85da53aaa2f353": {
+    "primary_course": "MS 2900",
+    "courses_covered": [
+      "MS 2900"
+    ],
+    "sections": {
+      "MS 2900": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "4bb22ac013801a1233575c45e3896c82fe22ab44055eab1edea55d645427d684": {
+    "primary_course": "MS 3010",
+    "courses_covered": [
+      "MS 3010"
+    ],
+    "sections": {
+      "MS 3010": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "0a7a40e09c85a3ab097a6734eb3325f9a5029e64fa38d8069efde9b4d0377c3b": {
+    "primary_course": "MS 3010",
+    "courses_covered": [
+      "MS 3010"
+    ],
+    "sections": {
+      "MS 3010": [
+        "02"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "6d932443a332ed70f194c5b0d88458c029ae8f747e67d6aa71a8bd689820cb74": {
+    "primary_course": "MS 4010",
+    "courses_covered": [
+      "MS 4010"
+    ],
+    "sections": {
+      "MS 4010": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "37a33090fada9d69d9176842d43419e05d02ae56eb014076971b3ac1aeff0002": {
+    "primary_course": "MS 4010",
+    "courses_covered": [
+      "MS 4010"
+    ],
+    "sections": {
+      "MS 4010": [
+        "02"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "8df0678048656f57a66dcedf1c961d1adb8ae61ea7dd14bb4d2edc0140f28705": {
+    "primary_course": "MS 4010L",
+    "courses_covered": [
+      "MS 4010L"
+    ],
+    "sections": {
+      "MS 4010L": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "b646a1e07dfdd36b36aadf2479a18fdf46a339a4cea8aee9df66baff2d7f41e7": {
+    "primary_course": "MS 4900",
+    "courses_covered": [
+      "MS 4900"
+    ],
+    "sections": {
+      "MS 4900": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "544a287b1c17d6e2d3f5f2c1eaffb2e0e585ed756352a083d83981f325073670": {
+    "primary_course": "MS 2010L",
+    "courses_covered": [
+      "MS 2010L"
+    ],
+    "sections": {
+      "MS 2010L": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "12f5706a801a3697567840c54fe77bf0e335e4f0540eb1c9fac71bdd55f0daea": {
+    "primary_course": "MS 3010L",
+    "courses_covered": [
+      "MS 3010L"
+    ],
+    "sections": {
+      "MS 3010L": [
+        "01"
+      ]
+    },
+    "coverage_only_semester": "Fall26",
+    "reason": "The Military Science administrator confirmed the F25 syllabus applies in Fall 2026. Use the roster-matched submission for coverage only."
+  },
+  "61629c2d305f209242385f1e754b7f37dac58d2deaa87bf58f8ee7ab29174c51": {
+    "primary_course": "PHIL 2300",
+    "courses_covered": [
+      "PHIL 2300"
+    ],
+    "sections": {
+      "PHIL 2300": [
+        "03",
+        "04",
+        "14"
+      ]
+    },
+    "source_review": true,
+    "reason": "Kupfer’s allsec file specifies MWF and Joseph Kupfer. Workday lists these three MWF sections for him. Other instructors have separate submissions."
+  },
+  "2bae7130bb599b2728ed2f9ba4e6b2d6c542ad37f1e05291c76460e1903c6120": {
+    "primary_course": "PHIL 3100",
+    "courses_covered": [
+      "PHIL 3100",
+      "CLST 3100"
+    ],
+    "sections": {
+      "PHIL 3100": [
+        "01"
+      ],
+      "CLST 3100": [
+        "01"
+      ]
+    },
+    "source_review": true,
+    "reason": "The PHIL 3100 designator explicitly cross-lists Classical Studies. Both Workday rows match Ancient Philosophy, Travis Butler and MWF 1:10–2:00."
   }
 }

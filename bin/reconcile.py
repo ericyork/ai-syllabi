@@ -21,7 +21,7 @@ from reconcile_workbook import build_workbook, coverage_status, verify_off_roste
 from syllabus_metadata import CourseDirectory, normalize_section
 
 
-RULESET_VERSION = 7
+RULESET_VERSION = 8
 
 
 def cover_discussions(matched, directory_rows):
@@ -116,7 +116,7 @@ def reconcile(manifest, root, accepted_unknowns=None, *, roster=None):
         if doc["metadata"]["Semester"] != semester or not doc["include_in_statistics"]:
             raise ValueError(f"Inconsistent reporting metadata: {artifact['path']}")
         evidence = doc["metadata_evidence"]
-        decision = evidence.get("user_decision", {})
+        decision = evidence.get("user_decision") or evidence.get("source_review", {})
         directed = decision.get("coverage_by_user_direction", {})
         source = {"path": doc["source"]["path"], "sha256": doc["source"]["sha256"],
                   "json": artifact["path"], "markdown": markdown["path"]}
